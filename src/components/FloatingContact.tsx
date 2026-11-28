@@ -32,6 +32,7 @@ export function FloatingContact() {
     if (pathname?.startsWith('/poetry-festival-s2/')) return null;
     if (pathname?.startsWith('/anthology/honey-and-hurt')) return null;
     if (pathname?.startsWith('/anthology/suno-bharat')) return null;
+    if (pathname?.startsWith('/love-at-minus-one/submit')) return null;
 
     const contactDetails = [
         {

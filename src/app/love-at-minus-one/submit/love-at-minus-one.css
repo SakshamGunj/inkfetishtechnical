@@ -1,0 +1,170 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap');
+
+.lamo-cinzel {
+  font-family: 'Cinzel', Georgia, serif;
+}
+
+.lamo-playfair {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+/* Canonical visually-hidden utility (keeps native radios & live regions in the accessibility tree) */
+.lamo-visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.lamo-visually-hidden {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+/* Form controls: prevent iOS zoom (>=16px) and enforce 48px touch targets */
+.lamo-input,
+.lamo-textarea {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: max(1rem, 1em);
+  min-height: 48px;
+  box-sizing: border-box;
+  line-height: 1.6;
+}
+
+/* Auto-sizing manuscript textarea: fixed horizontal width prevents layout jitter */
+.lamo-textarea {
+  field-sizing: content;
+  width: 100%;
+  height: auto;
+  min-block-size: 13lh;
+  max-block-size: 32lh;
+  resize: vertical;
+}
+
+@media (pointer: coarse) {
+  .lamo-input,
+  .lamo-btn {
+    min-height: 52px;
+  }
+}
+
+/* High-contrast focus-visible indicators */
+.lamo-input:focus-visible,
+.lamo-textarea:focus-visible,
+.lamo-focus-ring:focus-visible,
+.lamo-btn:focus-visible {
+  outline: 2px solid #FDE6C4;
+  outline-offset: 2px;
+}
+
+.lamo-radio-input:focus-visible + .lamo-radio-card {
+  outline: 2px solid #FDE6C4;
+  outline-offset: 2px;
+}
+
+/* Post-interaction validation styling (never raw :invalid) */
+:is(.lamo-input, .lamo-textarea):is(:user-invalid, .lamo-field-invalid) {
+  border-color: #FCA5A5 !important;
+  background-color: rgba(127, 29, 29, 0.42) !important;
+}
+
+.lamo-error-msg {
+  display: none;
+  align-items: center;
+  gap: 0.45rem;
+  color: #FECACA;
+  font-size: 0.875rem;
+  margin-top: 0.45rem;
+  line-height: 1.4;
+}
+
+:is(.lamo-input, .lamo-textarea):is(:user-invalid, .lamo-field-invalid) + .lamo-error-msg,
+.lamo-field-invalid + .lamo-error-msg,
+.lamo-error-msg[data-visible='true'] {
+  display: flex;
+}
+
+.lamo-input:user-valid:not(.lamo-field-invalid),
+.lamo-textarea:user-valid:not(.lamo-field-invalid) {
+  border-color: rgba(253, 230, 196, 0.38);
+}
+
+/* Compositor-only winter backdrop animations */
+@keyframes lamo-snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.75);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.75);
+  }
+  100% {
+    transform: translate3d(var(--flake-drift, 24px), 112vh, 0) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+@keyframes lamo-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.15);
+  }
+}
+
+.lamo-flake {
+  position: absolute;
+  top: -8vh;
+  will-change: transform, opacity;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.lamo-star {
+  position: absolute;
+  will-change: transform, opacity;
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lamo-flake {
+    animation-name: lamo-snowfall;
+    animation-duration: var(--flake-duration, 14s);
+    animation-delay: var(--flake-delay, 0s);
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
+  .lamo-star {
+    animation-name: lamo-twinkle;
+    animation-duration: var(--star-duration, 5.5s);
+    animation-delay: var(--star-delay, 0s);
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+}
+
+.lamo-snow-paused .lamo-flake,
+.lamo-snow-paused .lamo-star {
+  animation-play-state: paused !important;
+}

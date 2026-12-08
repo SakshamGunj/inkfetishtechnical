@@ -13,6 +13,16 @@
   --lamo-rule: #e7dfd6;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 .lamo-landing {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: #ffffff;
@@ -48,4 +58,45 @@
 
 .lamo-faq[open] .lamo-faq-plus {
   transform: rotate(45deg);
+}
+
+/* Smooth upright revolving orbital showcase around mini book cover */
+@keyframes lamo-orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lamo-orbit-counter {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.lamo-orbit-ring {
+  animation: lamo-orbit-spin 22s linear infinite;
+  will-change: transform;
+}
+
+.lamo-orbit-bubble {
+  animation: lamo-orbit-counter 22s linear infinite;
+  will-change: transform;
+}
+
+.lamo-orbit-stage:hover .lamo-orbit-ring,
+.lamo-orbit-stage:hover .lamo-orbit-bubble {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lamo-orbit-ring,
+  .lamo-orbit-bubble {
+    animation: none !important;
+  }
 }

@@ -1,122 +1,211 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { MessageCircle, Mail, X, Phone, MoveRight, HelpCircle } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import {
+  MessageCircle,
+  Mail,
+  X,
+  MoveRight,
+  LifeBuoy,
+} from 'lucide-react';
+
+const WHATSAPP_URL =
+  'https://wa.me/919216681908?text=Hi%20Inkfetish%20Support%2C%20I%20need%20help%20regarding...';
 
 export function FloatingContact() {
-    const pathname = usePathname();
-    const [isOpen, setIsOpen] = useState(false);
-    const modalRef = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
-    // Close when clicking outside
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (modalRef.current && !modalRef.current.contains(event.target as Node)) {
-                setIsOpen(false);
-            }
-        }
-        if (isOpen) {
-            document.addEventListener('mousedown', handleClickOutside);
-        } else {
-            document.removeEventListener('mousedown', handleClickOutside);
-        }
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [isOpen]);
+  // Close on outside click or Escape key
+  useEffect(() => {
+    if (!isOpen) return;
 
-    // Hide on festival app pages (register, submit, read)
-    // Keep it on landing page (/poetry-festival-s2)
-    if (pathname?.startsWith('/poetry-festival-s2/')) return null;
-    if (pathname?.startsWith('/anthology/honey-and-hurt')) return null;
-    if (pathname?.startsWith('/anthology/suno-bharat')) return null;
-    if (pathname?.startsWith('/love-at-minus-one/submit')) return null;
-    if (pathname?.startsWith('/people-choice-award/certificate')) return null;
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    }
 
-    const contactDetails = [
-        {
-            icon: <Mail className="w-5 h-5" />,
-            label: "Email",
-            value: "help@inkfetish.in",
-            link: "mailto:help@inkfetish.in",
-            color: "text-blue-500"
-        }
-    ];
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
 
-    return (
-        <div className="fixed bottom-24 lg:bottom-6 right-4 lg:right-6 z-[9999]">
-            <AnimatePresence>
-                {isOpen && (
-                    <motion.div
-                        ref={modalRef}
-                        initial={{ opacity: 0, y: 20, scale: 0.9, bgBlur: 0 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 20, scale: 0.9 }}
-                        className="absolute bottom-20 right-0 w-80 bg-white border border-ink-900/10 shadow-[0_20px_60px_rgba(0,0,0,0.15)] rounded-2xl overflow-hidden"
-                    >
-                        {/* Header */}
-                        <div className="bg-ink-900 p-6 text-white relative">
-                            <div className="absolute top-0 right-0 p-4">
-                                <button 
-                                    onClick={() => setIsOpen(false)}
-                                    className="hover:rotate-90 transition-transform duration-300"
-                                >
-                                    <X size={20} className="opacity-60" />
-                                </button>
-                            </div>
-                            <h3 className="text-[10px] font-sans font-black uppercase tracking-[0.3em] text-gold mb-2">Editorial Desk</h3>
-                            <h4 className="text-2xl font-serif font-black uppercase tracking-tighter">Get In Touch.</h4>
-                        </div>
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
-                        {/* Content */}
-                        <div className="p-6 space-y-4 bg-[#FDFBF7]">
-                            {contactDetails.map((item, i) => (
-                                <a 
-                                    key={i}
-                                    href={item.link}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-5 p-4 bg-white border border-ink-900/5 hover:border-gold hover:shadow-lg transition-all group"
-                                >
-                                    <div className={`${item.color} group-hover:scale-110 transition-transform`}>
-                                        {item.icon}
-                                    </div>
-                                    <div className="flex flex-col">
-                                        <span className="text-[9px] font-sans font-bold uppercase tracking-widest text-ink-400 mb-1">{item.label}</span>
-                                        <span className="text-sm font-sans font-black text-ink-900">{item.value}</span>
-                                    </div>
-                                    <MoveRight size={14} className="ml-auto opacity-0 group-hover:opacity-100 transition-all text-gold" />
-                                </a>
-                            ))}
-                        </div>
+  // Close popup on route change
+  useEffect(() => {
+    setIsOpen(false);
+  }, [pathname]);
 
-                        <div className="px-6 py-4 bg-white border-t border-ink-900/5 text-center">
-                           <p className="text-[10px] font-sans font-medium text-ink-400 uppercase tracking-widest leading-relaxed">
-                              We typically respond within <br/> 2–4 business hours.
-                           </p>
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+  // Hide on immersive submission/app routes
+  if (pathname?.startsWith('/poetry-festival-s2/')) return null;
+  if (pathname?.startsWith('/anthology/honey-and-hurt')) return null;
+  if (pathname?.startsWith('/anthology/suno-bharat')) return null;
+  if (pathname?.startsWith('/love-at-minus-one')) return null;
+  if (pathname?.startsWith('/people-choice-award/certificate')) return null;
 
-            {/* Trigger Button */}
-            <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => setIsOpen(!isOpen)}
-                className={`w-14 h-14 md:w-16 md:h-16 rounded-full flex items-center justify-center shadow-2xl transition-all duration-500 relative ${
-                    isOpen ? 'bg-white text-ink-900 border border-ink-900/10' : 'bg-ink-900 text-white'
-                }`}
+  return (
+    <div
+      ref={containerRef}
+      className="fixed right-4 bottom-[86px] z-50 sm:right-5 lg:bottom-6 lg:right-6"
+    >
+      {/* Modern Theme-Matched Support Popover */}
+      {isOpen && (
+        <div
+          id="floating-support-card"
+          role="dialog"
+          aria-label="Inkfetish Writer Support"
+          className="absolute right-0 bottom-16 w-[310px] overflow-hidden rounded-2xl border border-[#18181B]/15 bg-[#FAF8F3]/98 shadow-[0_20px_50px_rgba(24,24,27,0.18)] backdrop-blur-xl sm:w-[330px]"
+        >
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3 border-b border-[#18181B]/10 bg-[#D1FAE5]/70 px-5 py-4">
+            <div>
+              <p className="inline-flex items-center gap-1.5 font-monoLabel text-[9px] font-bold uppercase tracking-[0.18em] text-[#18181B]/75">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[#10B981]"
+                />
+                WRITER SUPPORT DESK
+              </p>
+              <h3 className="mt-0.5 font-jakarta text-xl font-extrabold tracking-tight text-[#18181B]">
+                How can we help?
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Close support menu"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-[#18181B]/15 bg-white text-[#18181B] transition-colors hover:bg-[#18181B] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#3B82F6]"
             >
-                {isOpen ? <X size={24} /> : (
-                    <div className="relative">
-                        <MessageCircle size={24} />
-                        <span className="absolute -top-1 -right-1 w-3 h-3 bg-gold rounded-full border-2 border-ink-900 animate-pulse" />
-                    </div>
-                )}
-            </motion.button>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Action Cards */}
+          <div className="space-y-2.5 p-4">
+            <a
+              href={WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center gap-3 rounded-xl border border-[#18181B]/10 bg-white p-3 shadow-xs transition-all hover:border-[#18181B]/30 hover:bg-[#F0FDF4]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D1FAE5] text-[#18181B]">
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-monoLabel text-[9px] font-bold uppercase tracking-wider text-[#52525B]">
+                  WHATSAPP · FASTEST
+                </span>
+                <span className="block truncate font-jakarta text-sm font-extrabold text-[#18181B]">
+                  +91 92166 81908
+                </span>
+              </span>
+              <MoveRight
+                className="h-4 w-4 shrink-0 text-[#18181B]/45 transition-transform group-hover:translate-x-0.5 group-hover:text-[#18181B]"
+                aria-hidden="true"
+              />
+            </a>
+
+            <a
+              href="mailto:help@inkfetish.in"
+              className="group flex items-center gap-3 rounded-xl border border-[#18181B]/10 bg-white p-3 shadow-xs transition-all hover:border-[#18181B]/30 hover:bg-[#EFF6FF]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#DBEAFE] text-[#18181B]">
+                <Mail className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-monoLabel text-[9px] font-bold uppercase tracking-wider text-[#52525B]">
+                  SUPPORT EMAIL
+                </span>
+                <span className="block truncate font-jakarta text-sm font-extrabold text-[#18181B]">
+                  help@inkfetish.in
+                </span>
+              </span>
+              <MoveRight
+                className="h-4 w-4 shrink-0 text-[#18181B]/45 transition-transform group-hover:translate-x-0.5 group-hover:text-[#18181B]"
+                aria-hidden="true"
+              />
+            </a>
+
+            <Link
+              href="/support"
+              onClick={() => setIsOpen(false)}
+              className="group flex items-center gap-3 rounded-xl border border-[#18181B]/10 bg-white p-3 shadow-xs transition-all hover:border-[#18181B]/30 hover:bg-[#FEFCE8]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F5C531]/90 text-[#18181B]">
+                <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-monoLabel text-[9px] font-bold uppercase tracking-wider text-[#52525B]">
+                  FAQS &amp; HELP HUB
+                </span>
+                <span className="block truncate font-jakarta text-sm font-extrabold text-[#18181B]">
+                  Open Support Center
+                </span>
+              </span>
+              <MoveRight
+                className="h-4 w-4 shrink-0 text-[#18181B]/45 transition-transform group-hover:translate-x-0.5 group-hover:text-[#18181B]"
+                aria-hidden="true"
+              />
+            </Link>
+          </div>
+
+          {/* Footer Note */}
+          <div className="border-t border-[#18181B]/10 bg-white/70 px-4 py-2.5 text-center">
+            <p className="font-monoLabel text-[9px] font-bold uppercase tracking-wider text-[#52525B]">
+              Mon–Sat · 10 AM – 7 PM IST · Replies in 2–4 hrs
+            </p>
+          </div>
         </div>
-    );
+      )}
+
+      {/* Modern Floating Pill Support Trigger */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-controls="floating-support-card"
+        aria-label={isOpen ? 'Close support menu' : 'Open Inkfetish support'}
+        className={`inline-flex h-12 items-center justify-center gap-2 rounded-full border pl-2 pr-4 font-jakarta text-xs font-bold tracking-tight shadow-[0_10px_28px_rgba(24,24,27,0.22)] transition-all motion-safe:hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3B82F6] ${
+          isOpen
+            ? 'border-[#18181B]/20 bg-white text-[#18181B]'
+            : 'border-[#18181B]/20 bg-[#18181B] text-white hover:bg-[#27272A]'
+        }`}
+      >
+        {isOpen ? (
+          <>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FAF8F3] text-[#18181B]">
+              <X className="h-4 w-4 shrink-0" aria-hidden="true" />
+            </span>
+            <span>Close</span>
+          </>
+        ) : (
+          <>
+            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#F5C531] text-[#18181B]">
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#18181B] bg-[#10B981]"
+              />
+            </span>
+            <span>Support</span>
+          </>
+        )}
+      </button>
+    </div>
+  );
 }

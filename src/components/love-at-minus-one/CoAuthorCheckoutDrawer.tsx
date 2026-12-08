@@ -473,7 +473,7 @@ export function CoAuthorCheckoutDrawer({
                 <div className="flex items-start gap-4">
                   <img
                     src="https://res.cloudinary.com/dde8ekuuu/image/upload/v1796760266/WhatsApp_Image_2026-12-09_at_1.23.25_AM_ymhddd.jpg"
-                    alt="Love at Minus One Book Cover"
+                    alt="Love at -1°C Book Cover"
                     className="w-20 aspect-[2/3] object-cover rounded-md shadow-md shrink-0"
                   />
                   <div className="space-y-1">
@@ -481,7 +481,7 @@ export function CoAuthorCheckoutDrawer({
                       Winter Anthology 2027
                     </p>
                     <h3 className="lamo-serif text-xl font-semibold text-[#181414] leading-snug">
-                      Love at Minus One
+                      Love at -1°C
                     </h3>
                     <p className="text-xs text-[#5D5551]">
                       Launching Jan 2, 2027 · Inkfetish Publications
@@ -726,7 +726,7 @@ export function CoAuthorCheckoutDrawer({
                     <div className="pt-2">
                       <button
                         type="submit"
-                        className="lamo-focus w-full py-3.5 px-6 rounded-lg bg-[#C41E2B] hover:bg-[#9E1520] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="lamo-focus lamo-cta-shine w-full py-3.5 px-6 rounded-lg bg-[#C41E2B] hover:bg-[#9E1520] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <span>Continue to Select Package</span>
                         <ArrowRight className="w-4 h-4" />
@@ -1001,7 +1001,7 @@ export function CoAuthorCheckoutDrawer({
                     type="submit"
                     form="lamo-checkout-step2"
                     disabled={isProcessing || !packageType}
-                    className="lamo-focus flex-1 min-h-[46px] py-3 px-4 sm:px-5 rounded-lg bg-[#C41E2B] hover:bg-[#9E1520] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+                    className="lamo-focus lamo-cta-shine flex-1 min-h-[46px] py-3 px-4 sm:px-5 rounded-lg bg-[#C41E2B] hover:bg-[#9E1520] text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {isProcessing ? (
                       <>

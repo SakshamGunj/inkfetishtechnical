@@ -294,7 +294,7 @@ export function SubmissionPortalClient({ packageType }: { packageType: PackageTy
             className="inline-flex items-center gap-2 text-xs font-medium text-[#5D5551] hover:text-[#181414] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Back to Love at Minus One</span>
+            <span className="hidden sm:inline">Back to Love at -1°C</span>
             <span className="sm:hidden">Back</span>
           </Link>
 
@@ -326,7 +326,7 @@ export function SubmissionPortalClient({ packageType }: { packageType: PackageTy
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#24527A]">
               <Sparkles className="w-3.5 h-3.5 text-[#C41E2B]" />
-              <span>Love at Minus One · Winter Anthology 2027</span>
+              <span>Love at -1°C · Winter Anthology 2027</span>
             </div>
 
             {/* Max 2 Submissions Slot Counter */}
@@ -452,7 +452,7 @@ export function SubmissionPortalClient({ packageType }: { packageType: PackageTy
                     <Lock className="w-3.5 h-3.5" /> All 2 Submission Slots Completed
                   </div>
                   <p className="text-sm text-white/80">
-                    Thank you! Both of your entries have been saved to our editorial desk for Love at Minus One — Winter Anthology 2027.
+                    Thank you! Both of your entries have been saved to our editorial desk for Love at -1°C — Winter Anthology 2027.
                   </p>
                 </div>
                 <Link

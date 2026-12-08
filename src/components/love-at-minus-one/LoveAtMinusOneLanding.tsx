@@ -11,8 +11,6 @@ import {
   Check,
   Feather,
   Globe,
-  Pause,
-  Play,
   Plus,
   ShoppingBag,
   Sparkles,
@@ -107,7 +105,7 @@ const FAQS = [
   },
   {
     q: 'Do I retain 100% copyright over my writing?',
-    a: 'Yes. You keep full copyright of your work permanently. Inkfetish only receives non-exclusive rights to publish your piece in Love at Minus One.',
+    a: 'Yes. You keep full copyright of your work permanently. Inkfetish only receives non-exclusive rights to publish your piece in Love at -1°C.',
   },
   {
     q: 'When does the Writer Submission Portal open?',
@@ -118,7 +116,7 @@ const FAQS = [
     a: 'Standard includes full anthology publication, official ISBN, Amazon/Flipkart/Goodreads listing, personal author website, digital certificate, and ₹10,000 solo-book credit. Premium Box adds your physical paperback book delivered home, framed certificate, Medal of Honor, Writer’s Portfolio Kit, and printed appreciation letter.',
   },
   {
-    q: 'When does Love at Minus One launch?',
+    q: 'When does Love at -1°C launch?',
     a: 'The Winter Anthology 2027 launches on January 2nd, 2027 in a live Zoom celebration with all 200 co-authors, built on our 15-day publishing track.',
   },
 ];
@@ -127,7 +125,6 @@ export function LoveAtMinusOneLanding() {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedPkg, setSelectedPkg] = useState<SelectedPackage | null>(null);
-  const [galleryPaused, setGalleryPaused] = useState(false);
   const [paidState, setPaidState] = useState<LamoPaidState | null>(null);
   const [submittedCount, setSubmittedCount] = useState(0);
 
@@ -269,7 +266,7 @@ export function LoveAtMinusOneLanding() {
               </span>
               <span className="hidden sm:inline text-white/40">/</span>
               <span className="hidden sm:inline lamo-mono text-[10px] uppercase tracking-[0.2em] text-[#F5D6C6]">
-                Love at Minus One
+                Love at -1°C
               </span>
             </span>
           </Link>
@@ -308,18 +305,15 @@ export function LoveAtMinusOneLanding() {
           className="relative z-10 max-w-4xl mx-auto px-5 sm:px-8 text-center my-auto py-12 sm:py-16 space-y-5 sm:space-y-6"
         >
           <div className="inline-flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
-            <span className="lamo-mono text-[9px] sm:text-[10px] uppercase tracking-[0.2em] px-3 py-1 rounded-full bg-[#DCEEFF]/20 border border-[#CFE2F4]/45 text-[#E8F4FF] backdrop-blur-xs">
-              -1°C · Winter Anthology 2027
-            </span>
-            <span className="lamo-mono text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-[#F7D7C4]">
-              Launching Jan 2, 2027
+            <span className="lamo-mono text-[9px] sm:text-[10px] uppercase tracking-[0.2em] px-3.5 py-1 rounded-full bg-[#DCEEFF]/20 border border-[#CFE2F4]/45 text-[#E8F4FF] backdrop-blur-xs">
+              A National Winter Anthology 2027
             </span>
           </div>
 
           <h1 className="lamo-serif text-[44px] sm:text-7xl lg:text-[90px] font-normal tracking-[0.03em] leading-[0.98] text-white uppercase drop-shadow-[0_12px_36px_rgba(24,4,8,0.6)]">
             Love at
-            <span className="block italic font-normal lowercase tracking-normal text-[#F7D7C4] mt-1">
-              minus one
+            <span className="block italic font-normal tracking-normal text-[#F7D7C4] mt-1">
+              -1°C
             </span>
           </h1>
 
@@ -331,7 +325,7 @@ export function LoveAtMinusOneLanding() {
             <button
               type="button"
               onClick={() => openCheckout()}
-              className="lamo-focus w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 sm:px-8 py-3.5 rounded-full bg-[#C41E2B] hover:bg-[#A61722] text-white text-sm font-semibold shadow-[0_14px_34px_rgba(20,4,8,0.45)] transition-colors cursor-pointer"
+              className="lamo-focus lamo-cta-shine w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 sm:px-8 py-3.5 rounded-full bg-[#C41E2B] hover:bg-[#A61722] text-white text-sm font-semibold shadow-[0_14px_34px_rgba(20,4,8,0.45)] transition-colors cursor-pointer"
             >
               <span>{primaryCtaLabel}</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -380,48 +374,22 @@ export function LoveAtMinusOneLanding() {
           aria-label="Published Authors & Winners Gallery"
           className="overflow-hidden bg-[#FAF7F2] border-b border-[#EAE2D9] py-10 sm:py-14 md:py-16"
         >
-          <div className="max-w-6xl mx-auto px-4 sm:px-8 mb-8 sm:mb-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
-            <div className="space-y-2">
-              <span className="inline-block lamo-mono text-[10px] uppercase tracking-[0.22em] px-3 py-1 rounded-full bg-white border border-[#EAE2D9] text-[#C41E2B] font-bold">
-                Real Authors · Real Books
-              </span>
-              <h2 className="lamo-serif text-3xl sm:text-4xl lg:text-[46px] font-semibold tracking-tight text-[#181414] leading-[1.08]">
-                Community &amp; <span className="italic font-normal text-[#C41E2B]">Published Authors</span>
-              </h2>
-              <p className="lamo-book-font italic text-base sm:text-lg text-[#5D5551]">
-                Real faces across India unboxing their printed books, certificates, and honours.
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setGalleryPaused((p) => !p)}
-              aria-label={galleryPaused ? 'Play gallery reel' : 'Pause gallery reel'}
-              className="lamo-focus inline-flex shrink-0 items-center gap-2 rounded-full border border-[#D9D0C7] bg-white px-4 py-2 lamo-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#181414] hover:border-[#C41E2B] hover:text-[#C41E2B] transition-colors cursor-pointer"
-            >
-              {galleryPaused ? (
-                <>
-                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Play</span>
-                </>
-              ) : (
-                <>
-                  <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Pause</span>
-                </>
-              )}
-            </button>
+          <div className="max-w-3xl mx-auto px-4 sm:px-8 mb-8 sm:mb-10 text-center space-y-2">
+            <span className="inline-block lamo-mono text-[10px] uppercase tracking-[0.22em] px-3 py-1 rounded-full bg-white border border-[#EAE2D9] text-[#C41E2B] font-bold">
+              Real Authors · Real Books
+            </span>
+            <h2 className="lamo-serif text-3xl sm:text-4xl lg:text-[46px] font-semibold tracking-tight text-[#181414] leading-[1.08]">
+              Community &amp; <span className="italic font-normal text-[#C41E2B]">Published Authors</span>
+            </h2>
+            <p className="lamo-book-font italic text-base sm:text-lg text-[#5D5551]">
+              Real faces across India unboxing their printed books, certificates, and honours.
+            </p>
           </div>
 
           <div className="space-y-2.5 sm:space-y-3">
             {/* Row 1: Sliding Left */}
             <div className="w-full overflow-hidden">
-              <div
-                className="flex w-max gap-2 animate-scroll-left motion-reduce:[animation-play-state:paused] sm:gap-3"
-                style={{
-                  animationPlayState: galleryPaused ? 'paused' : 'running',
-                }}
-              >
+              <div className="flex w-max gap-2 animate-scroll-left motion-reduce:[animation-play-state:paused] sm:gap-3">
                 {[...GALLERY_ROW_1, ...GALLERY_ROW_1].map((url, idx) => (
                   <div
                     key={`lamo-r1-${idx}`}
@@ -441,12 +409,7 @@ export function LoveAtMinusOneLanding() {
 
             {/* Row 2: Sliding Right */}
             <div className="w-full overflow-hidden">
-              <div
-                className="flex w-max gap-2 animate-scroll-right motion-reduce:[animation-play-state:paused] sm:gap-3"
-                style={{
-                  animationPlayState: galleryPaused ? 'paused' : 'running',
-                }}
-              >
+              <div className="flex w-max gap-2 animate-scroll-right motion-reduce:[animation-play-state:paused] sm:gap-3">
                 {[...GALLERY_ROW_2, ...GALLERY_ROW_2].map((url, idx) => (
                   <div
                     key={`lamo-r2-${idx}`}
@@ -474,7 +437,7 @@ export function LoveAtMinusOneLanding() {
               <div className="w-full max-w-[280px] sm:max-w-[310px] bg-gradient-to-b from-[#EAF3FC] via-[#F4F8FC] to-[#FAF7F2] border border-[#CFE2F4] p-6 sm:p-8 flex flex-col items-center">
                 <img
                   src="https://res.cloudinary.com/dde8ekuuu/image/upload/v1796760266/WhatsApp_Image_2026-12-09_at_1.23.25_AM_ymhddd.jpg"
-                  alt="Love at Minus One — Official Winter Anthology Book Cover"
+                  alt="Love at -1°C — Official Winter Anthology Book Cover"
                   className="w-[185px] sm:w-[225px] aspect-[2/3] object-cover shadow-[0_22px_44px_-14px_rgba(36,82,122,0.3)]"
                 />
                 <p className="mt-4 sm:mt-5 lamo-mono text-[10px] uppercase tracking-[0.14em] text-[#3E6487] text-center whitespace-nowrap">
@@ -491,11 +454,11 @@ export function LoveAtMinusOneLanding() {
 
               <h2 className="lamo-serif text-2xl sm:text-3xl lg:text-[42px] font-normal text-[#181414] leading-[1.18]">
                 If you write about love, we are looking for{' '}
-                <span className="italic text-[#C41E2B]">200 writers</span> to be part of Love at Minus One.
+                <span className="italic text-[#C41E2B]">200 writers</span> to be part of Love at -1°C.
               </h2>
 
               <p className="text-sm sm:text-base text-[#463F3C] leading-[1.78]">
-                <strong className="font-semibold text-[#181414]">Love at Minus One</strong> is a winter-themed poetry and prose anthology about love after it breaks — the empty space, the &ldquo;minus one&rdquo; that stays behind, and the courage of turning memory into print.
+                <strong className="font-semibold text-[#181414]">Love at -1°C</strong> is a winter-themed poetry and prose anthology about love after it breaks — the empty space, the &ldquo;minus one&rdquo; that stays behind, and the courage of turning memory into print.
               </p>
 
               {/* Clean Details Grid (Launch Date, Languages, Categories, Word Limit — Theme Removed) */}
@@ -550,7 +513,7 @@ export function LoveAtMinusOneLanding() {
                 <button
                   type="button"
                   onClick={() => openCheckout()}
-                  className="lamo-focus w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#C41E2B] hover:bg-[#9E1520] text-white text-sm font-semibold transition-colors cursor-pointer"
+                  className="lamo-focus lamo-cta-shine w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-[#C41E2B] hover:bg-[#9E1520] text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <span>{paidState ? primaryCtaLabel : 'Reserve Your Co-Author Spot'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -600,7 +563,7 @@ export function LoveAtMinusOneLanding() {
                 <div className="p-1.5 rounded-lg bg-gradient-to-b from-[#EEF5FC] to-white border border-[#CFE2F4] shadow-[0_18px_36px_-12px_rgba(36,82,122,0.34)]">
                   <img
                     src="https://res.cloudinary.com/dde8ekuuu/image/upload/v1796760266/WhatsApp_Image_2026-12-09_at_1.23.25_AM_ymhddd.jpg"
-                    alt="Love at Minus One mini cover"
+                    alt="Love at -1°C mini cover"
                     loading="lazy"
                     className="w-[56px] sm:w-[74px] aspect-[2/3] object-cover rounded-xs"
                   />
@@ -801,7 +764,7 @@ export function LoveAtMinusOneLanding() {
                 <button
                   type="button"
                   onClick={() => openCheckout()}
-                  className="lamo-focus w-full md:w-auto min-h-[48px] shrink-0 inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#9E1520] hover:bg-[#FAF7F2] text-sm font-semibold transition-colors cursor-pointer"
+                  className="lamo-focus lamo-cta-shine-light w-full md:w-auto min-h-[48px] shrink-0 inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#9E1520] hover:bg-[#FAF7F2] text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <span>{paidState ? primaryCtaLabel : 'Reserve Your Spot'}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -858,7 +821,7 @@ export function LoveAtMinusOneLanding() {
 
                   <ul className="mt-6 space-y-3.5">
                     {[
-                      'Published Co-Author in Love at Minus One',
+                      'Published Co-Author in Love at -1°C',
                       'Official ISBN Registration & Print Listing',
                       'Amazon, Flipkart & Goodreads Availability',
                       'Personal Author Website (yourname.inkfetish.in)',
@@ -880,7 +843,7 @@ export function LoveAtMinusOneLanding() {
                   <button
                     type="button"
                     onClick={() => openCheckout('standard')}
-                    className="lamo-focus w-full min-h-[50px] py-3.5 px-6 rounded-full border-2 border-[#24527A] text-[#24527A] hover:bg-[#24527A] hover:text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    className="lamo-focus lamo-cta-shine-light w-full min-h-[50px] py-3.5 px-6 rounded-full border-2 border-[#24527A] text-[#24527A] hover:bg-[#24527A] hover:text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     <span>{paidState ? primaryCtaLabel : 'Select Standard Edition'}</span>
                     <ArrowRight className="w-4 h-4" />
@@ -965,7 +928,7 @@ export function LoveAtMinusOneLanding() {
                   <button
                     type="button"
                     onClick={() => openCheckout('premium')}
-                    className="lamo-focus w-full min-h-[52px] py-4 px-6 rounded-full bg-[#C41E2B] hover:bg-[#DC2636] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_14px_32px_rgba(196,30,43,0.42)] transition-all cursor-pointer"
+                    className="lamo-focus lamo-cta-shine w-full min-h-[52px] py-4 px-6 rounded-full bg-[#C41E2B] hover:bg-[#DC2636] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_14px_32px_rgba(196,30,43,0.42)] transition-all cursor-pointer"
                   >
                     <span>
                       {paidState ? primaryCtaLabel : `Claim Premium Author Box (₹${LAMO_PRICES.premium})`}
@@ -1127,7 +1090,7 @@ export function LoveAtMinusOneLanding() {
             <div className="grid grid-cols-1 md:grid-cols-12 border border-[#EAE2D9] overflow-hidden">
               <div className="md:col-span-7 bg-[#EEF5FC] p-7 sm:p-10 lg:p-12 flex flex-col justify-center space-y-2.5 sm:space-y-3">
                 <p className="lamo-mono text-[10px] uppercase tracking-[0.22em] text-[#24527A] font-bold">
-                  -1°C · Winter Anthology 2027
+                  A National Winter Anthology 2027
                 </p>
                 <h2 className="lamo-serif text-2xl sm:text-4xl font-normal text-[#181414] leading-tight">
                   Ready to see your name in print?
@@ -1140,7 +1103,7 @@ export function LoveAtMinusOneLanding() {
                 <button
                   type="button"
                   onClick={() => openCheckout()}
-                  className="lamo-focus w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#9E1520] hover:bg-[#FAF7F2] text-sm font-semibold transition-colors cursor-pointer"
+                  className="lamo-focus lamo-cta-shine-light w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#9E1520] hover:bg-[#FAF7F2] text-sm font-semibold transition-colors cursor-pointer"
                 >
                   <span>{primaryCtaLabel}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -1254,7 +1217,7 @@ export function LoveAtMinusOneLanding() {
           </div>
 
           <div className="pt-6 border-t border-[#E5DDD4] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6E6662] text-center sm:text-left">
-            <p>© 2027 Love at Minus One · Powered by Inkfetish Publications</p>
+            <p>© 2027 Love at -1°C · Powered by Inkfetish Publications</p>
             <p className="lamo-mono text-[10px] uppercase tracking-[0.16em] text-[#24527A]">
               New Delhi, India · Official ISBN Publisher
             </p>
@@ -1265,19 +1228,21 @@ export function LoveAtMinusOneLanding() {
       {/* Sticky Mobile Bar (Safe-Area Aware) */}
       <div className="fixed bottom-0 inset-x-0 z-50 md:hidden bg-white/95 backdrop-blur-md border-t border-[#EAE2D9] px-3.5 pt-2.5 pb-[max(0.7rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(24,20,20,0.08)] flex items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <p className="lamo-serif text-sm font-semibold text-[#181414] truncate">Love at Minus One</p>
-          <p className="text-[10px] text-[#C41E2B] font-medium truncate">
+          <p className="lamo-serif text-[13px] font-semibold text-[#181414] leading-tight truncate">
+            Become Co-Author in Love at -1°C
+          </p>
+          <p className="text-[10px] text-[#C41E2B] font-medium truncate mt-0.5">
             {paidState
               ? 'Payment verified · Ready to submit'
-              : `66 spots left · ₹${LAMO_PRICES.standard} / ₹${LAMO_PRICES.premium}`}
+              : '66 spots left'}
           </p>
         </div>
         <button
           type="button"
           onClick={() => openCheckout()}
-          className="lamo-focus shrink-0 min-h-[42px] px-3.5 py-2 rounded-full bg-[#C41E2B] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+          className="lamo-focus lamo-cta-shine shrink-0 min-h-[42px] px-3.5 py-2 rounded-full bg-[#C41E2B] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
         >
-          {paidState ? 'Submit Entry' : 'Join Love at Minus One'}
+          {paidState ? 'Submit Entry' : 'Join Love at -1°C'}
         </button>
       </div>
 

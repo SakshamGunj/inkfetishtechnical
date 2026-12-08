@@ -89,14 +89,58 @@ html {
   will-change: transform;
 }
 
-.lamo-orbit-stage:hover .lamo-orbit-ring,
-.lamo-orbit-stage:hover .lamo-orbit-bubble {
-  animation-play-state: paused;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .lamo-orbit-ring,
-  .lamo-orbit-bubble {
+  .lamo-orbit-bubble,
+  .lamo-cta-shine::after,
+  .lamo-cta-shine-light::after {
     animation: none !important;
   }
+}
+
+/* Continuous luxury diagonal sheen sweep on CTA buttons */
+@keyframes lamo-sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-24deg);
+  }
+  45%,
+  100% {
+    transform: translateX(260%) skewX(-24deg);
+  }
+}
+
+.lamo-cta-shine,
+.lamo-cta-shine-light {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.lamo-cta-shine::after,
+.lamo-cta-shine-light::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  will-change: transform;
+  animation: lamo-sheen-sweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.lamo-cta-shine::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+}
+
+.lamo-cta-shine-light::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(196, 30, 43, 0.16) 50%,
+    transparent 100%
+  );
 }

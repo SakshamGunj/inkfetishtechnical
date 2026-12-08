@@ -17,7 +17,7 @@ export function ConditionalFooter() {
     pathname.startsWith('/anthology/suno-bharat') ||
     pathname.startsWith('/anthology/honey-and-hurt') ||
     pathname.startsWith('/anthology/the-margins') ||
-    pathname.startsWith('/love-at-minus-one/submit') ||
+    pathname.startsWith('/love-at-minus-one') ||
     pathname.startsWith('/poetryfestival/s2') ||
     pathname.startsWith('/open-mic') ||
     pathname.startsWith('/shakespeare-award-v2') ||

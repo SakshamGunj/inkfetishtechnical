@@ -5,6 +5,10 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { markSeptemberContestPaid } from '@/lib/septemberContestPayment';
 import { markNovemberContestPaid } from '@/lib/novemberContestPayment';
 import { markIwcContestPaid } from '@/lib/iwcContestPayment';
+import {
+  markLoveAtMinusOneFailed,
+  markLoveAtMinusOnePaid,
+} from '@/lib/loveAtMinusOnePayment';
 
 // Force Node.js runtime for crypto support
 export const runtime = 'nodejs';
@@ -164,6 +168,23 @@ export async function POST(request: Request) {
           console.log(`Indian Writers Championship webhook ${orderId}: marked=${result.marked}, docId=${result.docId}`);
         } catch (err) {
           console.error('Failed to mark Indian Writers Championship paid from webhook', err);
+        }
+
+      // 2b5. LOVE AT MINUS ONE 2027 → mark Firestore order & lead PAID
+      } else if (orderId.startsWith('lamo27_')) {
+        try {
+          const result = await markLoveAtMinusOnePaid({
+            orderId,
+            cfOrderId: String(order.cf_order_id || ''),
+            amount: Number(order.order_amount || 0),
+            tags,
+            email: tags.email || payload.data?.customer_details?.customer_email || '',
+            phone: tags.whatsapp || payload.data?.customer_details?.customer_phone || '',
+            source: 'webhook',
+          });
+          console.log(`Love at Minus One webhook ${orderId}: marked=${result.marked}, leadId=${result.leadId}`);
+        } catch (err) {
+          console.error('Failed to mark Love at Minus One paid from webhook', err);
         }
 
       // 2c. PEOPLE'S CHOICE AWARD → Update Firebase Firestore
@@ -364,6 +385,16 @@ export async function POST(request: Request) {
           return NextResponse.json({ error: 'Database update failed' }, { status: 500 });
         }
       }
+    } else if (
+      orderId.startsWith('lamo27_') &&
+      (paymentStatus === 'FAILED' || paymentStatus === 'USER_DROPPED' || paymentStatus === 'CANCELLED')
+    ) {
+      await markLoveAtMinusOneFailed({
+        orderId,
+        paymentStatus,
+        reason: String(payment.payment_message || ''),
+        tags,
+      });
     }
 
     return NextResponse.json({ received: true }, { status: 200 });

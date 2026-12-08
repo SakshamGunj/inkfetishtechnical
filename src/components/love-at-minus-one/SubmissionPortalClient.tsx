@@ -1,26 +1,32 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import {
-  Feather,
-  Crown,
+  AlertCircle,
+  ArrowLeft,
+  Check,
   CheckCircle2,
   Copy,
-  Check,
-  Pause,
-  Play,
-  AlertCircle,
-  Send,
+  Feather,
+  Loader2,
   Lock,
+  Plus,
+  Send,
+  Sparkles,
 } from 'lucide-react';
-import { WinterBackdrop } from './WinterBackdrop';
+
+import { saveLamoPaidState } from '@/lib/loveAtMinusOneVerifyClient';
 
 export type PackageType = 'standard' | 'premium';
 
+const MAX_SUBMISSIONS = 2;
+const CHECKOUT_STORAGE_KEY = 'lamo_2027_author_checkout';
+
 interface SavedSubmission {
   submissionId: string;
+  submissionNumber: 1 | 2;
   submittedAt: string;
   submittedAtIst: string;
   packageType: PackageType;
@@ -34,53 +40,15 @@ interface SavedSubmission {
   entryContent: string;
 }
 
-type FieldKey =
-  | 'authorName'
-  | 'contact'
-  | 'entryType'
-  | 'customEntryType'
-  | 'theme'
-  | 'customTheme'
-  | 'entryTitle'
-  | 'entryContent';
+const OPTIONAL_THEMES = [
+  'Love',
+  'Heartbreak',
+  'Distance',
+  'Healing',
+  'Winter Nostalgia',
+] as const;
 
-const PACKAGE_CONFIG = {
-  standard: {
-    type: 'standard' as const,
-    label: 'Standard',
-    editionLabel: 'Standard Edition',
-    subtitleCaps: 'Standard Package Submission',
-    badgeText: 'Standard Package',
-    storageKey: 'lamo_2027_submission_standard',
-    submitLabel: 'Submit Standard Entry',
-    accentText: 'text-[#FDE6C4]',
-    editionText: 'text-[#FDE6C4]/85 border-[#FDE6C4]/25',
-    activeOptionClass: 'bg-[#FDE6C4] text-[#2B0307] border-[#FFF9F2] shadow-sm',
-    buttonClass: 'bg-[#FDE6C4] text-[#2B0307] hover:bg-[#FFF9F2]',
-    cardBorder: 'border-[#FDE6C4]/16',
-    cardGlow: 'shadow-[0_30px_90px_rgba(0,0,0,0.65)]',
-  },
-  premium: {
-    type: 'premium' as const,
-    label: 'Premium',
-    editionLabel: '✦ Premium Edition',
-    subtitleCaps: '✦ Premium Package Submission',
-    badgeText: '✦ Premium Package',
-    storageKey: 'lamo_2027_submission_premium',
-    submitLabel: 'Submit Premium Entry',
-    accentText: 'text-[#F5C97B]',
-    editionText: 'text-[#F5C97B] border-[#F5C97B]/35',
-    activeOptionClass:
-      'bg-gradient-to-r from-[#F5C97B] to-[#FDE6C4] text-[#2B0307] border-[#FFF9F2] shadow-sm',
-    buttonClass:
-      'bg-gradient-to-r from-[#F5C97B] to-[#FDE6C4] text-[#2B0307] hover:brightness-105',
-    cardBorder: 'border-[#F5C97B]/32',
-    cardGlow: 'shadow-[0_30px_90px_rgba(245,201,123,0.12)]',
-  },
-} as const;
-
-const ENTRY_TYPES = ['Poetry', 'Short Story', 'Prose / Letter', 'Other'] as const;
-const THEMES = ['Love', 'Heartbreak', 'Relationships', 'Winter Nostalgia', 'Other'] as const;
+const ENTRY_TYPES = ['Poetry', 'Prose / Letter', 'Short Story'] as const;
 
 function countWords(text: string): number {
   const trimmed = text.trim();
@@ -88,1108 +56,638 @@ function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
-function parseSavedSubmission(raw: string | null): SavedSubmission | null {
-  if (!raw) return null;
+function readStoredSubmissions(storageKey: string): SavedSubmission[] {
+  if (typeof window === 'undefined') return [];
   try {
-    const parsed = JSON.parse(raw) as Partial<SavedSubmission>;
-    if (
-      parsed &&
-      typeof parsed.submissionId === 'string' &&
-      typeof parsed.authorName === 'string' &&
-      typeof parsed.entryTitle === 'string' &&
-      typeof parsed.entryContent === 'string'
-    ) {
-      return {
-        submissionId: parsed.submissionId,
-        submittedAt: typeof parsed.submittedAt === 'string' ? parsed.submittedAt : '',
-        submittedAtIst: typeof parsed.submittedAtIst === 'string' ? parsed.submittedAtIst : 'Verified',
-        packageType: parsed.packageType === 'premium' ? 'premium' : 'standard',
-        packageLabel: parsed.packageLabel === 'Premium' ? 'Premium' : 'Standard',
-        authorName: parsed.authorName,
-        contact: typeof parsed.contact === 'string' ? parsed.contact : '',
-        entryType: typeof parsed.entryType === 'string' ? parsed.entryType : 'Poetry',
-        theme: typeof parsed.theme === 'string' ? parsed.theme : 'Love',
-        entryTitle: parsed.entryTitle,
-        wordCount: typeof parsed.wordCount === 'number' ? parsed.wordCount : countWords(parsed.entryContent),
-        entryContent: parsed.entryContent,
-      };
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter(
+        (item) =>
+          item &&
+          typeof item.submissionId === 'string' &&
+          typeof item.entryTitle === 'string'
+      );
+    }
+    // Migrate legacy single-object format cleanly
+    if (parsed && typeof parsed.submissionId === 'string') {
+      return [{ ...parsed, submissionNumber: 1 }];
     }
   } catch {
-    return null;
+    // ignore storage errors
   }
-  return null;
+  return [];
 }
 
 export function SubmissionPortalClient({ packageType }: { packageType: PackageType }) {
-  const config = PACKAGE_CONFIG[packageType];
+  const isPremium = packageType === 'premium';
+  const storageKey = `lamo_2027_submissions_${packageType}`;
+  const legacyKey = `lamo_2027_submission_${packageType}`;
 
   const [hydrated, setHydrated] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [snowPaused, setSnowPaused] = useState(false);
+  const [submissions, setSubmissions] = useState<SavedSubmission[]>([]);
+  const [writingSecondEntry, setWritingSecondEntry] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [orderId, setOrderId] = useState('');
+  const [autoFilledName, setAutoFilledName] = useState(false);
 
-  const [showIntro, setShowIntro] = useState(false);
-  const [introBeat, setIntroBeat] = useState<1 | 2>(1);
-
-  const [existingSubmission, setExistingSubmission] = useState<SavedSubmission | null>(null);
-  const [justSubmitted, setJustSubmitted] = useState(false);
-  const [copiedId, setCopiedId] = useState(false);
-
-  // Form values
+  // Writer form fields
   const [authorName, setAuthorName] = useState('');
   const [contact, setContact] = useState('');
-  const [entryType, setEntryType] = useState('');
-  const [customEntryType, setCustomEntryType] = useState('');
-  const [theme, setTheme] = useState('');
-  const [customTheme, setCustomTheme] = useState('');
   const [entryTitle, setEntryTitle] = useState('');
   const [entryContent, setEntryContent] = useState('');
+  const [entryType, setEntryType] = useState<string>('Poetry');
+  const [theme, setTheme] = useState<string>('');
   const [website, setWebsite] = useState(''); // Honeypot
 
-  // Post-interaction validation state
-  const [interacted, setInteracted] = useState<Partial<Record<FieldKey, boolean>>>({});
-  const [blurred, setBlurred] = useState<Partial<Record<FieldKey, boolean>>>({});
-  const [hasSubmittedAttempt, setHasSubmittedAttempt] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [serverError, setServerError] = useState('');
-  const [liveAnnouncement, setLiveAnnouncement] = useState('');
-
-  // Field refs for moving focus to the first invalid field on failed submit
-  const authorNameRef = useRef<HTMLInputElement>(null);
-  const contactRef = useRef<HTMLInputElement>(null);
-  const firstEntryTypeRef = useRef<HTMLInputElement>(null);
-  const customEntryTypeRef = useRef<HTMLInputElement>(null);
-  const firstThemeRef = useRef<HTMLInputElement>(null);
-  const customThemeRef = useRef<HTMLInputElement>(null);
-  const entryTitleRef = useRef<HTMLInputElement>(null);
-  const entryContentRef = useRef<HTMLTextAreaElement>(null);
-  const receiptHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [error, setError] = useState('');
+  const formTopRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setPrefersReducedMotion(reduced);
-
-    let saved: SavedSubmission | null = null;
     try {
-      saved = parseSavedSubmission(window.localStorage.getItem(config.storageKey));
+      // Load saved submissions (new array key + legacy single key)
+      const list = readStoredSubmissions(storageKey);
+      const legacy = list.length === 0 ? readStoredSubmissions(legacyKey) : [];
+      const combined = (list.length > 0 ? list : legacy).slice(0, MAX_SUBMISSIONS);
+      setSubmissions(combined);
+
+      // Auto-populate Author Name & Contact from checkout modal
+      const checkoutRaw = window.localStorage.getItem(CHECKOUT_STORAGE_KEY);
+      if (checkoutRaw) {
+        const parsed = JSON.parse(checkoutRaw) as {
+          customerName?: string;
+          customerPhone?: string;
+          customerEmail?: string;
+          orderId?: string;
+        };
+        if (parsed.customerName) {
+          setAuthorName(parsed.customerName);
+          setAutoFilledName(true);
+        }
+        const preferredContact = parsed.customerPhone || parsed.customerEmail || '';
+        if (preferredContact) {
+          setContact(preferredContact);
+        }
+        if (parsed.orderId) {
+          setOrderId(parsed.orderId);
+        }
+      } else if (combined[0]) {
+        setAuthorName(combined[0].authorName);
+        setContact(combined[0].contact);
+        setAutoFilledName(true);
+      }
+
+      // Silently verify Cashfree order if returned from 3DS redirect & persist paid state to localStorage
+      const params = new URLSearchParams(window.location.search);
+      const returnedOrderId = params.get('order_id');
+      if (returnedOrderId) {
+        setOrderId(returnedOrderId);
+        void fetch('/api/love-at-minus-one/verify-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ order_id: returnedOrderId }),
+        })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data?.order_status === 'PAID' || data?.status === 'PAID') {
+              saveLamoPaidState({
+                packageType: data.package_type === 'premium' ? 'premium' : packageType,
+                orderId: returnedOrderId,
+              });
+            }
+          })
+          .catch(() => {});
+      }
     } catch {
-      saved = null;
-    }
-
-    if (saved) {
-      setExistingSubmission(saved);
-      setShowIntro(false);
+      // ignore hydration errors
+    } finally {
       setHydrated(true);
-      return;
     }
-
-    setHydrated(true);
-    if (reduced) {
-      setShowIntro(false);
-      return;
-    }
-
-    setShowIntro(true);
-    setIntroBeat(1);
-
-    const beat2Timer = window.setTimeout(() => setIntroBeat(2), 1300);
-    const closeTimer = window.setTimeout(() => setShowIntro(false), 3100);
-
-    return () => {
-      window.clearTimeout(beat2Timer);
-      window.clearTimeout(closeTimer);
-    };
-  }, [config.storageKey]);
+  }, [storageKey, legacyKey]);
 
   const wordCount = countWords(entryContent);
+  const remainingSlots = Math.max(0, MAX_SUBMISSIONS - submissions.length);
+  const showForm = submissions.length === 0 || (writingSecondEntry && remainingSlots > 0);
+  const nextEntryNumber: 1 | 2 = submissions.length === 0 ? 1 : 2;
 
-  // Compute current validation messages
-  const fieldErrors: Partial<Record<FieldKey, string>> = {};
-  const trimmedName = authorName.trim();
-  if (trimmedName.length < 2) {
-    fieldErrors.authorName = 'Enter your author name (at least 2 characters).';
-  } else if (trimmedName.length > 120) {
-    fieldErrors.authorName = 'Author name must be 120 characters or fewer.';
-  }
-
-  if (contact.trim().length > 120) {
-    fieldErrors.contact = 'Contact info must be 120 characters or fewer.';
-  }
-
-  if (!entryType) {
-    fieldErrors.entryType = 'Select your type of entry.';
-  } else if (entryType === 'Other') {
-    const custom = customEntryType.trim();
-    if (custom.length < 2 || custom.length > 80) {
-      fieldErrors.customEntryType = 'Specify your entry type (2 to 80 characters).';
-    }
-  }
-
-  if (!theme) {
-    fieldErrors.theme = 'Select a theme for your piece.';
-  } else if (theme === 'Other') {
-    const custom = customTheme.trim();
-    if (custom.length < 2 || custom.length > 120) {
-      fieldErrors.customTheme = 'Specify your custom theme (2 to 120 characters).';
-    }
-  }
-
-  const trimmedTitle = entryTitle.trim();
-  if (trimmedTitle.length < 2) {
-    fieldErrors.entryTitle = 'Enter a title for your piece (at least 2 characters).';
-  } else if (trimmedTitle.length > 200) {
-    fieldErrors.entryTitle = 'Title must be 200 characters or fewer.';
-  }
-
-  if (wordCount < 10) {
-    fieldErrors.entryContent = `Write or paste your entry (minimum 10 words; currently ${wordCount}).`;
-  } else if (entryContent.trim().length > 50000) {
-    fieldErrors.entryContent = 'Entry must be 50,000 characters or fewer.';
-  }
-
-  const isFieldInvalid = (key: FieldKey): boolean => {
-    const hasAttemptedField = Boolean(hasSubmittedAttempt || (interacted[key] && blurred[key]));
-    return hasAttemptedField && Boolean(fieldErrors[key]);
-  };
-
-  const markInteracted = (key: FieldKey) => {
-    setInteracted((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
-
-  const markBlurred = (key: FieldKey) => {
-    setBlurred((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
-  };
-
-  const focusFirstInvalidField = () => {
-    const order: Array<{ key: FieldKey; ref: React.RefObject<HTMLElement | null> }> = [
-      { key: 'authorName', ref: authorNameRef },
-      { key: 'contact', ref: contactRef },
-      { key: 'entryType', ref: firstEntryTypeRef },
-      { key: 'customEntryType', ref: customEntryTypeRef },
-      { key: 'theme', ref: firstThemeRef },
-      { key: 'customTheme', ref: customThemeRef },
-      { key: 'entryTitle', ref: entryTitleRef },
-      { key: 'entryContent', ref: entryContentRef },
-    ];
-
-    for (const item of order) {
-      if (fieldErrors[item.key] && item.ref.current) {
-        item.ref.current.focus();
-        break;
-      }
-    }
-  };
-
-  const handleCopySubmissionId = async () => {
-    if (!existingSubmission) return;
+  const handleCopyId = async (id: string) => {
     try {
-      await navigator.clipboard.writeText(existingSubmission.submissionId);
-      setCopiedId(true);
-      setLiveAnnouncement(`Copied submission ID ${existingSubmission.submissionId} to clipboard.`);
-      window.setTimeout(() => setCopiedId(false), 2400);
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      window.setTimeout(() => setCopiedId(null), 2000);
     } catch {
-      setLiveAnnouncement('Unable to copy automatically. Please select and copy the ID shown.');
+      // ignore clipboard errors
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setServerError('');
-    setHasSubmittedAttempt(true);
+  const handleStartSecondSubmission = () => {
+    setEntryTitle('');
+    setEntryContent('');
+    setTheme('');
+    setError('');
+    setWritingSecondEntry(true);
+    window.setTimeout(() => {
+      formTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
 
-    const errorMessages = Object.values(fieldErrors).filter(Boolean);
-    if (errorMessages.length > 0) {
-      setLiveAnnouncement(
-        `Please fix ${errorMessages.length} ${
-          errorMessages.length === 1 ? 'field' : 'fields'
-        } before submitting. ${errorMessages[0]}`
-      );
-      focusFirstInvalidField();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (submissions.length >= MAX_SUBMISSIONS) {
+      setError('You have already used both of your submission slots.');
       return;
     }
 
-    const resolvedEntryType = entryType === 'Other' ? customEntryType.trim() : entryType;
-    const resolvedTheme = theme === 'Other' ? customTheme.trim() : theme;
+    const cleanName = authorName.trim();
+    const cleanTitle = entryTitle.trim();
+    const cleanContent = entryContent.trim();
+
+    if (cleanName.length < 2) {
+      setError('Please enter your author name (at least 2 characters).');
+      return;
+    }
+    if (cleanTitle.length < 2) {
+      setError('Please enter the title of your piece.');
+      return;
+    }
+    if (countWords(cleanContent) < 10) {
+      setError('Your entry should be at least 10 words long.');
+      return;
+    }
 
     setIsSubmitting(true);
-    setLiveAnnouncement('Submitting your entry to Love at Minus One...');
-
     try {
-      const response = await fetch('/api/love-at-minus-one/submit', {
+      const res = await fetch('/api/love-at-minus-one/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          packageType: config.type,
-          authorName: trimmedName,
+          packageType,
+          authorName: cleanName,
           contact: contact.trim(),
-          entryType: resolvedEntryType,
-          theme: resolvedTheme,
-          entryTitle: trimmedTitle,
-          entryContent: entryContent.trim(),
+          entryType,
+          theme: theme.trim(),
+          entryTitle: cleanTitle,
+          entryContent: cleanContent,
+          submissionNumber: nextEntryNumber,
+          orderId,
           website,
         }),
       });
 
-      const data = await response.json();
-      if (!response.ok || !data?.ok || !data?.submission) {
-        const msg = data?.error || 'Could not save your submission. Please review and try again.';
-        setServerError(msg);
-        setLiveAnnouncement(`Submission failed: ${msg}`);
-        setIsSubmitting(false);
-        return;
+      const data = await res.json();
+      if (!res.ok || !data?.submission) {
+        throw new Error(data?.error || 'Could not submit your entry. Please try again.');
       }
 
-      const savedRecord: SavedSubmission = data.submission;
+      const savedItem: SavedSubmission = {
+        ...data.submission,
+        submissionNumber: nextEntryNumber,
+      };
+      const updatedList = [...submissions, savedItem].slice(0, MAX_SUBMISSIONS);
+      setSubmissions(updatedList);
+      setWritingSecondEntry(false);
+      setEntryTitle('');
+      setEntryContent('');
+      setTheme('');
+
       try {
-        window.localStorage.setItem(config.storageKey, JSON.stringify(savedRecord));
+        window.localStorage.setItem(storageKey, JSON.stringify(updatedList));
       } catch {
-        // Ignore storage quota errors cleanly; state still updates to submitted receipt.
+        // ignore storage errors
       }
 
-      setExistingSubmission(savedRecord);
-      setJustSubmitted(true);
-      setLiveAnnouncement(
-        `Manuscript submitted successfully! Your submission ID is ${savedRecord.submissionId}.`
-      );
-
-      if (!prefersReducedMotion) {
-        confetti({
-          particleCount: 90,
-          spread: 70,
-          origin: { y: 0.62 },
-          colors: ['#FDE6C4', '#F5C97B', '#991B1B', '#FFF9F2'],
-        });
-      }
-
-      window.setTimeout(() => {
-        receiptHeadingRef.current?.focus();
-      }, 60);
-    } catch {
-      const msg = 'Network error while saving your entry. Please check your connection and try again.';
-      setServerError(msg);
-      setLiveAnnouncement(msg);
+      confetti({
+        particleCount: 70,
+        spread: 65,
+        origin: { y: 0.65 },
+        colors: ['#C41E2B', '#24527A', '#FAF7F2'],
+      });
+    } catch (err: any) {
+      setError(err?.message || 'Unable to submit right now. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  return (
-    <div className="relative min-h-screen text-[#FFF9F2] selection:bg-[#FDE6C4] selection:text-[#2B0307]">
-      <WinterBackdrop variant={packageType} snowPaused={snowPaused} />
-
-      {/* Single polite live region for screen-reader status & validation feedback */}
-      <div role="status" aria-live="polite" className="lamo-visually-hidden">
-        {liveAnnouncement}
+  if (!hydrated) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] flex items-center justify-center">
+        <Loader2 className="w-6 h-6 animate-spin text-[#C41E2B]" />
       </div>
+    );
+  }
 
-      {/* Cinematic Opening Animation (First Visit Only, Skippable) */}
-      <AnimatePresence>
-        {showIntro && (
-          <motion.div
-            key="lamo-intro"
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.55, ease: 'easeInOut' } }}
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center"
-            style={{
-              background:
-                'radial-gradient(ellipse at center, #5E0912 0%, #2B0307 58%, #100103 100%)',
-            }}
+  return (
+    <div
+      className="min-h-screen bg-[#FAF7F2] text-[#181414] selection:bg-[#C41E2B]/15 selection:text-[#9E1520] pb-16"
+      style={{ fontFamily: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" }}
+    >
+      {/* Clean Editorial Header */}
+      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#EAE2D9]">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <Link
+            href="/love-at-minus-one"
+            className="inline-flex items-center gap-2 text-xs font-medium text-[#5D5551] hover:text-[#181414] transition-colors"
           >
-            <button
-              type="button"
-              onClick={() => setShowIntro(false)}
-              className="lamo-focus-ring absolute top-6 right-6 px-3.5 py-1.5 rounded-full border border-[#FDE6C4]/25 bg-black/20 text-[11px] uppercase tracking-[0.22em] text-[#FDE6C4]/85 hover:bg-[#FDE6C4]/10 transition-colors lamo-cinzel"
+            <ArrowLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">Back to Love at Minus One</span>
+            <span className="sm:hidden">Back</span>
+          </Link>
+
+          <div className="flex items-center gap-2">
+            <Feather className="w-4 h-4 text-[#C41E2B]" aria-hidden="true" />
+            <span
+              className="text-sm sm:text-base font-semibold text-[#181414]"
+              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
             >
-              Skip
-            </button>
+              Writer Submission Portal
+            </span>
+          </div>
 
-            <AnimatePresence mode="wait">
-              {introBeat === 1 ? (
-                <motion.div
-                  key="intro-beat-1"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.55 }}
-                  className="max-w-md space-y-5"
-                >
-                  <svg
-                    viewBox="0 0 240 64"
-                    className="w-40 h-10 mx-auto text-[#FDE6C4]/90"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                  >
-                    <motion.path
-                      d="M12 42 C58 42, 88 42, 108 32 C100 18, 114 8, 120 20 C126 8, 140 18, 132 32 C152 42, 182 42, 228 42"
-                      initial={{ pathLength: 0 }}
-                      animate={{ pathLength: 1 }}
-                      transition={{ duration: 1.0, ease: 'easeInOut' }}
-                    />
-                  </svg>
-                  <p className="lamo-cinzel text-xs tracking-[0.3em] uppercase text-[#FDE6C4]/85">
-                    Inkfetish Presents
-                  </p>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="intro-beat-2"
-                  initial={{ opacity: 0, scale: 0.97 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 1.03 }}
-                  transition={{ duration: 0.6 }}
-                  className="max-w-2xl space-y-4"
-                >
-                  <p
-                    className={`lamo-cinzel text-[11px] uppercase tracking-[0.28em] ${config.accentText}`}
-                  >
-                    {config.editionLabel}
-                  </p>
-
-                  <h2 className="lamo-cinzel text-3xl sm:text-5xl font-semibold tracking-[0.14em] text-[#FFF9F2] leading-tight">
-                    LOVE AT MINUS ONE
-                  </h2>
-
-                  <div className="flex items-center justify-center gap-3 pt-1">
-                    <span className="h-px w-10 bg-[#FDE6C4]/35" aria-hidden="true" />
-                    <span className="lamo-playfair italic text-base sm:text-lg text-[#FDE6C4]/90">
-                      Winter Anthology 2027
-                    </span>
-                    <span className="h-px w-10 bg-[#FDE6C4]/35" aria-hidden="true" />
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Minimal Editorial Top Bar */}
-      <header className="relative z-10 w-full max-w-2xl mx-auto px-5 sm:px-6 pt-6 flex items-center justify-between gap-4">
-        <div className="inline-flex items-center gap-2 text-[#FFF9F2]/90">
-          <Feather className="w-3.5 h-3.5 text-[#FDE6C4]/85" aria-hidden="true" />
-          <span className="lamo-cinzel text-xs font-semibold tracking-[0.24em] uppercase">
-            Inkfetish
-          </span>
-        </div>
-
-        <div className="flex items-center gap-4">
           <span
-            className={`lamo-cinzel text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.2em] border-b pb-0.5 ${config.editionText}`}
+            className={`text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${
+              isPremium
+                ? 'bg-[#FFF5F5] border-[#F2C2C7] text-[#C41E2B]'
+                : 'bg-[#EEF5FC] border-[#CFE2F4] text-[#24527A]'
+            }`}
           >
-            {config.editionLabel}
+            {isPremium ? 'Premium Box' : 'Standard'}
           </span>
-
-          {/* Accessible Pause / Resume button for ambient snow & stars (no aria-pressed because label toggles) */}
-          <button
-            type="button"
-            onClick={() => setSnowPaused((prev) => !prev)}
-            className="lamo-focus-ring inline-flex items-center gap-1.5 text-[11px] text-[#FDE6C4]/65 hover:text-[#FFF9F2] transition-colors lamo-playfair py-1"
-          >
-            {snowPaused ? (
-              <>
-                <Play className="w-3 h-3" aria-hidden="true" />
-                Resume Snow
-              </>
-            ) : (
-              <>
-                <Pause className="w-3 h-3" aria-hidden="true" />
-                Pause Snow
-              </>
-            )}
-          </button>
         </div>
       </header>
 
-      {/* Main Centered Book-Plate Container */}
-      <main className="relative z-10 w-full max-w-2xl mx-auto px-5 sm:px-6 pt-8 pb-24">
-        {/* Clean Editorial Header */}
-        <motion.div
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55 }}
-          className="text-center mb-9 sm:mb-10"
-        >
-          <svg
-            viewBox="0 0 240 48"
-            className="w-36 h-8 mx-auto text-[#FDE6C4]/85 mb-2"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M10 34 C60 34, 90 34, 110 26 C103 13, 115 4, 120 15 C125 4, 137 13, 130 26 C150 34, 180 34, 230 34" />
-          </svg>
+      <main className="max-w-3xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 space-y-6">
+        {/* Top Welcome & 2-Slot Status Banner */}
+        <section className="rounded-2xl bg-gradient-to-br from-[#EEF5FC] via-white to-[#FAF7F2] border border-[#CFE2F4] p-6 sm:p-8 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-[#24527A]">
+              <Sparkles className="w-3.5 h-3.5 text-[#C41E2B]" />
+              <span>Love at Minus One · Winter Anthology 2027</span>
+            </div>
 
-          <h1 className="lamo-cinzel text-3xl sm:text-5xl font-semibold tracking-[0.14em] text-[#FFF9F2] leading-tight">
-            LOVE AT MINUS ONE
-          </h1>
-
-          <div className="mt-3 flex items-center justify-center gap-3">
-            <span className="h-px w-10 sm:w-14 bg-[#FDE6C4]/35" aria-hidden="true" />
-            <span className="lamo-playfair italic text-sm sm:text-base text-[#FDE6C4]/90">
-              Winter Anthology 2027
-            </span>
-            <span className="h-px w-10 sm:w-14 bg-[#FDE6C4]/35" aria-hidden="true" />
+            {/* Max 2 Submissions Slot Counter */}
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#D8E7F5] text-xs font-semibold text-[#181414]">
+              <span className="text-[#C41E2B]">{submissions.length} / {MAX_SUBMISSIONS}</span>
+              <span className="text-[#5D5551] font-normal">Submissions Used</span>
+            </div>
           </div>
 
-          <p
-            className={`mt-2.5 lamo-cinzel text-[10px] sm:text-[11px] uppercase tracking-[0.24em] ${config.accentText}/85`}
-          >
-            {config.subtitleCaps}
-          </p>
-        </motion.div>
-
-        {/* Hydration Gate */}
-        {!hydrated ? (
-          <div
-            className={`rounded-[28px] bg-[#1B0306]/78 backdrop-blur-2xl border ${config.cardBorder} p-12 text-center space-y-3 ${config.cardGlow}`}
-          >
-            <Feather className="w-6 h-6 text-[#FDE6C4]/80 mx-auto animate-pulse" aria-hidden="true" />
-            <p className="lamo-cinzel text-xs uppercase tracking-[0.24em] text-[#FDE6C4]/75">
-              Opening Portal...
+          <div className="space-y-1.5">
+            <h1
+              className="text-2xl sm:text-4xl font-semibold text-[#181414] leading-tight"
+              style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+            >
+              {autoFilledName && authorName
+                ? `Welcome, ${authorName.split(' ')[0]} — submit your piece`
+                : 'Submit your manuscript'}
+            </h1>
+            <p className="text-sm text-[#5D5551] leading-relaxed">
+              You can submit <strong>1 piece</strong> right now and up to a <strong>maximum of 2 submissions</strong> in total. All languages are accepted.
             </p>
           </div>
-        ) : existingSubmission ? (
-          /* ALREADY SUBMITTED / CONFIRMATION RECEIPT VIEW */
-          <motion.section
-            key="already-submitted"
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45 }}
-            aria-labelledby="lamo-receipt-heading"
-            className={`relative overflow-hidden rounded-[28px] bg-[#1B0306]/82 backdrop-blur-2xl border ${config.cardBorder} p-6 sm:p-11 space-y-8 ${config.cardGlow}`}
-          >
-            {packageType === 'premium' && (
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#F5C97B]/70 to-transparent"
-              />
-            )}
+        </section>
 
-            <div className="text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-[#FDE6C4]/10 border border-[#FDE6C4]/25 flex items-center justify-center mx-auto">
-                {justSubmitted ? (
-                  <CheckCircle2 className="w-6 h-6 text-[#FDE6C4]" aria-hidden="true" />
-                ) : (
-                  <Lock className="w-5 h-5 text-[#FDE6C4]" aria-hidden="true" />
-                )}
-              </div>
-
-              <p className={`lamo-cinzel text-[11px] uppercase tracking-[0.24em] ${config.accentText}`}>
-                {packageType === 'premium' && (
-                  <Crown className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" aria-hidden="true" />
-                )}
-                {config.badgeText}
-              </p>
-
+        {/* Submitted Entries Receipt List */}
+        {submissions.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
               <h2
-                id="lamo-receipt-heading"
-                ref={receiptHeadingRef}
-                tabIndex={-1}
-                className="lamo-cinzel text-2xl sm:text-3xl font-semibold text-[#FFF9F2] tracking-wide focus:outline-none"
+                className="text-xl font-semibold text-[#181414]"
+                style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
               >
-                {justSubmitted ? 'Manuscript Submitted' : 'You Have Already Submitted'}
+                Your Submitted {submissions.length === 1 ? 'Entry' : 'Entries'} ({submissions.length}/{MAX_SUBMISSIONS})
               </h2>
-
-              <p className="lamo-playfair text-sm text-[#FDE6C4]/78 max-w-md mx-auto leading-relaxed">
-                {justSubmitted
-                  ? 'Your entry for Love at Minus One has been recorded and locked for this edition.'
-                  : `An entry for the ${config.label} Package has already been submitted from this browser.`}
-              </p>
-            </div>
-
-            {/* Minimal Reference ID Row */}
-            <div className="rounded-2xl bg-[#120103]/70 border border-[#FDE6C4]/18 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="lamo-cinzel text-[10px] uppercase tracking-[0.22em] text-[#FDE6C4]/60">
-                  Reference ID
-                </p>
-                <p className="font-mono text-base sm:text-lg font-semibold text-[#FFF9F2] mt-0.5 tracking-wider">
-                  {existingSubmission.submissionId}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopySubmissionId}
-                className={`lamo-btn lamo-focus-ring inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl font-semibold text-xs uppercase tracking-[0.16em] lamo-cinzel transition-all ${config.buttonClass}`}
-              >
-                {copiedId ? (
-                  <>
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                    Copy ID
-                  </>
-                )}
-              </button>
-            </div>
-
-            {/* Airy Hairline Key-Value Summary */}
-            <dl className="divide-y divide-[#FDE6C4]/12 border-y border-[#FDE6C4]/12 text-sm">
-              <div className="py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Author Name
-                  </dt>
-                  <dd className="lamo-playfair text-base text-[#FFF9F2] mt-0.5">
-                    {existingSubmission.authorName}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Package
-                  </dt>
-                  <dd className={`lamo-playfair text-base mt-0.5 ${config.accentText}`}>
-                    {existingSubmission.packageLabel} Package
-                  </dd>
-                </div>
-              </div>
-
-              <div className="py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Type of Entry
-                  </dt>
-                  <dd className="lamo-playfair text-base text-[#FFF9F2] mt-0.5">
-                    {existingSubmission.entryType}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Theme
-                  </dt>
-                  <dd className="lamo-playfair text-base text-[#FFF9F2] mt-0.5">
-                    {existingSubmission.theme}
-                  </dd>
-                </div>
-              </div>
-
-              <div className="py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Entry Title
-                  </dt>
-                  <dd className="lamo-playfair text-base text-[#FFF9F2] mt-0.5">
-                    {existingSubmission.entryTitle}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Submitted
-                  </dt>
-                  <dd className="lamo-playfair text-sm text-[#FFF9F2]/90 mt-0.5">
-                    {existingSubmission.submittedAtIst} · {existingSubmission.wordCount} words
-                  </dd>
-                </div>
-              </div>
-
-              {existingSubmission.contact && (
-                <div className="py-3.5">
-                  <dt className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/60">
-                    Contact
-                  </dt>
-                  <dd className="lamo-playfair text-base text-[#FFF9F2] mt-0.5">
-                    {existingSubmission.contact}
-                  </dd>
-                </div>
+              {remainingSlots > 0 && !writingSecondEntry && (
+                <button
+                  type="button"
+                  onClick={handleStartSecondSubmission}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#C41E2B] hover:bg-[#9E1520] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Submit 2nd Entry (Optional)</span>
+                </button>
               )}
-            </dl>
-
-            {/* Saved Manuscript Preview (non-clipped focus container) */}
-            <div className="space-y-2.5">
-              <p className="lamo-cinzel text-[10px] uppercase tracking-[0.2em] text-[#FDE6C4]/65">
-                Your Submitted Entry
-              </p>
-              <div
-                tabIndex={0}
-                aria-label="Submitted manuscript preview"
-                className="lamo-focus-ring rounded-2xl bg-[#120103]/75 border border-[#FDE6C4]/15 p-5 max-h-64 overflow-y-auto whitespace-pre-wrap lamo-playfair text-base leading-8 text-[#FFF9F2]/92"
-              >
-                {existingSubmission.entryContent}
-              </div>
             </div>
-          </motion.section>
-        ) : (
-          /* MONOLITHIC QUIET-LUXURY SUBMISSION FORM */
+
+            <div className="space-y-3">
+              {submissions.map((sub, idx) => (
+                <article
+                  key={sub.submissionId}
+                  className="rounded-2xl bg-white border border-[#E7DFD6] p-5 sm:p-6 space-y-3 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#15803D] bg-[#DCFCE7] px-2.5 py-0.5 rounded-full">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Entry #{idx + 1} Submitted
+                        </span>
+                        <span className="text-xs text-[#6E6662]">{sub.wordCount} words</span>
+                      </div>
+                      <h3
+                        className="text-xl font-semibold text-[#181414]"
+                        style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                      >
+                        {sub.entryTitle}
+                      </h3>
+                      <p className="text-xs text-[#5D5551]">
+                        By <strong className="text-[#181414]">{sub.authorName}</strong> · {sub.entryType}
+                        {sub.theme ? ` · ${sub.theme}` : ''}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleCopyId(sub.submissionId)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAF7F2] border border-[#E7DFD6] text-xs font-mono text-[#181414] hover:border-[#C41E2B] transition-colors cursor-pointer"
+                    >
+                      {copiedId === sub.submissionId ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#15803D]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-[#5D5551]" />
+                          <span>{sub.submissionId}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <p className="text-sm text-[#463F3C] whitespace-pre-wrap line-clamp-4 border-t border-[#F0EAE2] pt-3 leading-relaxed">
+                    {sub.entryContent}
+                  </p>
+                </article>
+              ))}
+            </div>
+
+            {/* Prompt to add optional 2nd entry OR Max Reached banner */}
+            {remainingSlots > 0 && !writingSecondEntry ? (
+              <div className="rounded-2xl bg-[#EEF5FC] border border-[#CFE2F4] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-semibold text-[#181414]">
+                    Want to submit one more piece? (1 slot remaining)
+                  </p>
+                  <p className="text-xs text-[#495B6B]">
+                    You’re all set with 1 entry, or you can add a 2nd poem/prose piece right now (max 2).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleStartSecondSubmission}
+                  className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#24527A] hover:bg-[#1B3E5C] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add 2nd Submission</span>
+                </button>
+              </div>
+            ) : remainingSlots === 0 ? (
+              <div className="rounded-2xl bg-[#1A0E10] text-white p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5C6AA]">
+                    <Lock className="w-3.5 h-3.5" /> All 2 Submission Slots Completed
+                  </div>
+                  <p className="text-sm text-white/80">
+                    Thank you! Both of your entries have been saved to our editorial desk for Love at Minus One — Winter Anthology 2027.
+                  </p>
+                </div>
+                <Link
+                  href="/love-at-minus-one"
+                  className="shrink-0 px-5 py-2.5 rounded-full bg-white text-[#9E1520] text-xs font-semibold hover:bg-[#FAF7F2] transition-colors"
+                >
+                  Return to Anthology
+                </Link>
+              </div>
+            ) : null}
+          </section>
+        )}
+
+        {/* WRITER SUBMISSION FORM (Entry #1 or Optional Entry #2) */}
+        {showForm && (
           <section
-            aria-labelledby="lamo-form-heading"
-            className={`relative overflow-hidden rounded-[28px] bg-[#1B0306]/78 backdrop-blur-2xl border ${config.cardBorder} p-6 sm:p-11 ${config.cardGlow}`}
+            ref={formTopRef}
+            className="rounded-2xl bg-white border border-[#E7DFD6] p-5 sm:p-8 shadow-xs space-y-6"
           >
-            {packageType === 'premium' && (
-              <div
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#EFE9E2]">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#C41E2B]">
+                  Entry {nextEntryNumber} of {MAX_SUBMISSIONS} {nextEntryNumber === 2 ? '· Optional Bonus Slot' : ''}
+                </p>
+                <h2
+                  className="text-xl sm:text-2xl font-semibold text-[#181414] mt-0.5"
+                  style={{ fontFamily: "'Playfair Display', Georgia, serif" }}
+                >
+                  {nextEntryNumber === 1 ? 'Write or Paste Your Piece' : 'Submit Your 2nd Piece'}
+                </h2>
+              </div>
+              {writingSecondEntry && (
+                <button
+                  type="button"
+                  onClick={() => setWritingSecondEntry(false)}
+                  className="text-xs font-medium text-[#5D5551] hover:text-[#181414] underline cursor-pointer"
+                >
+                  Cancel 2nd Entry
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+              {/* Hidden Honeypot */}
+              <input
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                className="hidden"
                 aria-hidden="true"
-                className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#F5C97B]/70 to-transparent"
               />
-            )}
 
-            <h2 id="lamo-form-heading" className="lamo-visually-hidden">
-              {config.label} Package Manuscript Submission Form
-            </h2>
-
-            {serverError && (
-              <div
-                role="alert"
-                className="mb-6 rounded-xl bg-red-950/65 border border-red-300/40 p-4 flex items-start gap-3 text-red-100 lamo-playfair text-sm"
-              >
-                <AlertCircle className="w-5 h-5 text-red-300 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{serverError}</span>
-              </div>
-            )}
-
-            <form
-              method="POST"
-              action="/api/love-at-minus-one/submit"
-              onSubmit={handleSubmit}
-              noValidate
-              aria-labelledby="lamo-form-heading"
-              className="space-y-7"
-            >
-              {/* Hidden Honeypot against automated spam */}
-              <div className="lamo-visually-hidden" aria-hidden="true">
-                <label htmlFor="website">Website</label>
-                <input
-                  id="website"
-                  name="website"
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                />
-              </div>
-
-              {/* 1. Author Name */}
-              <div className="flex flex-col">
-                <label
-                  htmlFor="authorName"
-                  className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85"
-                >
-                  Author Name <span aria-hidden="true" className={config.accentText}>*</span>
-                </label>
-                <span
-                  id="authorName-hint"
-                  className="lamo-playfair text-xs text-[#FDE6C4]/55 mt-1 mb-2"
-                >
-                  Printed name or pen name.
-                </span>
-                <input
-                  ref={authorNameRef}
-                  id="authorName"
-                  name="authorName"
-                  type="text"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  autoComplete="name"
-                  enterKeyHint="next"
-                  value={authorName}
-                  onChange={(e) => {
-                    markInteracted('authorName');
-                    setAuthorName(e.target.value);
-                  }}
-                  onBlur={() => markBlurred('authorName')}
-                  aria-invalid={isFieldInvalid('authorName') ? 'true' : 'false'}
-                  aria-describedby={
-                    isFieldInvalid('authorName')
-                      ? 'authorName-hint authorName-error'
-                      : 'authorName-hint'
-                  }
-                  data-error="authorName-error"
-                  placeholder="Aarav Sharma"
-                  className={`lamo-input w-full rounded-xl bg-[#120103]/70 border border-[#FDE6C4]/18 hover:border-[#FDE6C4]/35 px-4 py-3.5 text-[#FFF9F2] placeholder:text-[#FDE6C4]/30 transition-colors ${
-                    isFieldInvalid('authorName') ? 'lamo-field-invalid' : ''
-                  }`}
-                />
-                <div
-                  id="authorName-error"
-                  data-visible={isFieldInvalid('authorName') ? 'true' : 'false'}
-                  className="lamo-error-msg lamo-playfair"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{fieldErrors.authorName}</span>
-                </div>
-              </div>
-
-              {/* 2. Optional WhatsApp / Email */}
-              <div className="flex flex-col">
-                <label
-                  htmlFor="contact"
-                  className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85"
-                >
-                  WhatsApp or Email{' '}
-                  <span className="text-[#FDE6C4]/45 font-normal">(Optional)</span>
-                </label>
-                <span
-                  id="contact-hint"
-                  className="lamo-playfair text-xs text-[#FDE6C4]/55 mt-1 mb-2"
-                >
-                  For editorial confirmation.
-                </span>
-                <input
-                  ref={contactRef}
-                  id="contact"
-                  name="contact"
-                  type="text"
-                  maxLength={120}
-                  autoComplete="email"
-                  enterKeyHint="next"
-                  value={contact}
-                  onChange={(e) => {
-                    markInteracted('contact');
-                    setContact(e.target.value);
-                  }}
-                  onBlur={() => markBlurred('contact')}
-                  aria-invalid={isFieldInvalid('contact') ? 'true' : 'false'}
-                  aria-describedby={
-                    isFieldInvalid('contact') ? 'contact-hint contact-error' : 'contact-hint'
-                  }
-                  data-error="contact-error"
-                  placeholder="+91 98765 43210 or writer@example.com"
-                  className={`lamo-input w-full rounded-xl bg-[#120103]/70 border border-[#FDE6C4]/18 hover:border-[#FDE6C4]/35 px-4 py-3.5 text-[#FFF9F2] placeholder:text-[#FDE6C4]/30 transition-colors ${
-                    isFieldInvalid('contact') ? 'lamo-field-invalid' : ''
-                  }`}
-                />
-                <div
-                  id="contact-error"
-                  data-visible={isFieldInvalid('contact') ? 'true' : 'false'}
-                  className="lamo-error-msg lamo-playfair"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{fieldErrors.contact}</span>
-                </div>
-              </div>
-
-              {/* 3. Type of Entry */}
-              <fieldset
-                className="space-y-2.5"
-                aria-invalid={isFieldInvalid('entryType') ? 'true' : 'false'}
-                aria-describedby={isFieldInvalid('entryType') ? 'entryType-error' : undefined}
-              >
-                <legend className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85">
-                  Type of Entry <span aria-hidden="true" className={config.accentText}>*</span>
-                </legend>
-
-                <div
-                  className={`grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 ${
-                    isFieldInvalid('entryType') ? 'lamo-field-invalid' : ''
-                  }`}
-                >
-                  {ENTRY_TYPES.map((option, idx) => {
-                    const id = `entryType-${option.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-                    const checked = entryType === option;
-                    return (
-                      <div key={option} className="relative">
-                        <input
-                          ref={idx === 0 ? firstEntryTypeRef : undefined}
-                          id={id}
-                          type="radio"
-                          name="entryType"
-                          value={option}
-                          required
-                          checked={checked}
-                          onChange={(e) => {
-                            markInteracted('entryType');
-                            markBlurred('entryType');
-                            setEntryType(e.target.value);
-                          }}
-                          className="lamo-visually-hidden lamo-radio-input"
-                        />
-                        <label
-                          htmlFor={id}
-                          className={`lamo-radio-card min-h-[48px] flex items-center justify-center text-center rounded-xl border px-3 py-2.5 text-sm font-medium cursor-pointer transition-colors lamo-playfair ${
-                            checked
-                              ? config.activeOptionClass
-                              : 'bg-[#120103]/60 text-[#FFF9F2]/90 border-[#FDE6C4]/18 hover:border-[#FDE6C4]/45'
-                          }`}
-                        >
-                          {option}
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div
-                  id="entryType-error"
-                  data-visible={isFieldInvalid('entryType') ? 'true' : 'false'}
-                  className="lamo-error-msg lamo-playfair"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{fieldErrors.entryType}</span>
-                </div>
-              </fieldset>
-
-              {/* Conditional Custom Entry Type */}
-              {entryType === 'Other' && (
-                <div className="flex flex-col">
+              {/* Author Name (Auto-populated from Checkout) & Contact */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
                   <label
-                    htmlFor="customEntryType"
-                    className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85"
+                    htmlFor="sub-author-name"
+                    className="block text-xs font-semibold text-[#3A3330] mb-1.5"
                   >
-                    Specify Format <span aria-hidden="true" className={config.accentText}>*</span>
+                    Author Name <span className="text-[#C41E2B]">*</span>
+                    {autoFilledName && (
+                      <span className="ml-2 text-[10px] font-medium text-[#24527A] bg-[#EEF5FC] px-2 py-0.5 rounded-full">
+                        Auto-filled
+                      </span>
+                    )}
                   </label>
                   <input
-                    ref={customEntryTypeRef}
-                    id="customEntryType"
-                    name="customEntryType"
+                    id="sub-author-name"
                     type="text"
                     required
-                    minLength={2}
-                    maxLength={80}
-                    value={customEntryType}
-                    onChange={(e) => {
-                      markInteracted('customEntryType');
-                      setCustomEntryType(e.target.value);
-                    }}
-                    onBlur={() => markBlurred('customEntryType')}
-                    aria-invalid={isFieldInvalid('customEntryType') ? 'true' : 'false'}
-                    aria-describedby={
-                      isFieldInvalid('customEntryType') ? 'customEntryType-error' : undefined
-                    }
-                    data-error="customEntryType-error"
-                    placeholder="e.g. Micro-tale or Shayari"
-                    className={`mt-2 lamo-input w-full rounded-xl bg-[#120103]/70 border border-[#FDE6C4]/18 hover:border-[#FDE6C4]/35 px-4 py-3.5 text-[#FFF9F2] placeholder:text-[#FDE6C4]/30 transition-colors ${
-                      isFieldInvalid('customEntryType') ? 'lamo-field-invalid' : ''
-                    }`}
+                    placeholder="Your pen name / full name"
+                    value={authorName}
+                    onChange={(e) => setAuthorName(e.target.value)}
+                    className="w-full px-3.5 py-3 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:outline-none focus:border-[#C41E2B]"
                   />
-                  <div
-                    id="customEntryType-error"
-                    data-visible={isFieldInvalid('customEntryType') ? 'true' : 'false'}
-                    className="lamo-error-msg lamo-playfair"
-                  >
-                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{fieldErrors.customEntryType}</span>
-                  </div>
                 </div>
-              )}
 
-              {/* 4. Theme */}
-              <fieldset
-                className="space-y-2.5"
-                aria-invalid={isFieldInvalid('theme') ? 'true' : 'false'}
-                aria-describedby={isFieldInvalid('theme') ? 'theme-error' : undefined}
-              >
-                <legend className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85">
-                  Theme <span aria-hidden="true" className={config.accentText}>*</span>
-                </legend>
-
-                <div
-                  className={`flex flex-wrap gap-2.5 pt-1 ${
-                    isFieldInvalid('theme') ? 'lamo-field-invalid' : ''
-                  }`}
-                >
-                  {THEMES.map((option, idx) => {
-                    const id = `theme-${option.toLowerCase().replace(/[^a-z0-9]/g, '-')}`;
-                    const checked = theme === option;
-                    return (
-                      <div key={option} className="relative">
-                        <input
-                          ref={idx === 0 ? firstThemeRef : undefined}
-                          id={id}
-                          type="radio"
-                          name="theme"
-                          value={option}
-                          required
-                          checked={checked}
-                          onChange={(e) => {
-                            markInteracted('theme');
-                            markBlurred('theme');
-                            setTheme(e.target.value);
-                          }}
-                          className="lamo-visually-hidden lamo-radio-input"
-                        />
-                        <label
-                          htmlFor={id}
-                          className={`lamo-radio-card min-h-[48px] inline-flex items-center justify-center rounded-full border px-4 py-2 text-sm font-medium cursor-pointer transition-colors lamo-playfair ${
-                            checked
-                              ? config.activeOptionClass
-                              : 'bg-[#120103]/60 text-[#FFF9F2]/90 border-[#FDE6C4]/18 hover:border-[#FDE6C4]/45'
-                          }`}
-                        >
-                          {option}
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div
-                  id="theme-error"
-                  data-visible={isFieldInvalid('theme') ? 'true' : 'false'}
-                  className="lamo-error-msg lamo-playfair"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{fieldErrors.theme}</span>
-                </div>
-              </fieldset>
-
-              {/* Conditional Custom Theme */}
-              {theme === 'Other' && (
-                <div className="flex flex-col">
+                <div>
                   <label
-                    htmlFor="customTheme"
-                    className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85"
+                    htmlFor="sub-contact"
+                    className="block text-xs font-semibold text-[#3A3330] mb-1.5"
                   >
-                    Custom Theme <span aria-hidden="true" className={config.accentText}>*</span>
+                    WhatsApp or Email <span className="text-[#8E8580] font-normal">(for confirmation)</span>
                   </label>
                   <input
-                    ref={customThemeRef}
-                    id="customTheme"
-                    name="customTheme"
+                    id="sub-contact"
                     type="text"
-                    required
-                    minLength={2}
-                    maxLength={120}
-                    value={customTheme}
-                    onChange={(e) => {
-                      markInteracted('customTheme');
-                      setCustomTheme(e.target.value);
-                    }}
-                    onBlur={() => markBlurred('customTheme')}
-                    aria-invalid={isFieldInvalid('customTheme') ? 'true' : 'false'}
-                    aria-describedby={
-                      isFieldInvalid('customTheme') ? 'customTheme-error' : undefined
-                    }
-                    data-error="customTheme-error"
-                    placeholder="e.g. Unspoken Goodbye in December"
-                    className={`mt-2 lamo-input w-full rounded-xl bg-[#120103]/70 border border-[#FDE6C4]/18 hover:border-[#FDE6C4]/35 px-4 py-3.5 text-[#FFF9F2] placeholder:text-[#FDE6C4]/30 transition-colors ${
-                      isFieldInvalid('customTheme') ? 'lamo-field-invalid' : ''
-                    }`}
+                    placeholder="10-digit WhatsApp or email"
+                    value={contact}
+                    onChange={(e) => setContact(e.target.value)}
+                    className="w-full px-3.5 py-3 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:outline-none focus:border-[#C41E2B]"
                   />
-                  <div
-                    id="customTheme-error"
-                    data-visible={isFieldInvalid('customTheme') ? 'true' : 'false'}
-                    className="lamo-error-msg lamo-playfair"
-                  >
-                    <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{fieldErrors.customTheme}</span>
-                  </div>
                 </div>
-              )}
+              </div>
 
-              {/* 5. Entry Title */}
-              <div className="flex flex-col">
+              {/* Title of Entry */}
+              <div>
                 <label
-                  htmlFor="entryTitle"
-                  className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85"
+                  htmlFor="sub-title"
+                  className="block text-xs font-semibold text-[#3A3330] mb-1.5"
                 >
-                  Title of Your Entry <span aria-hidden="true" className={config.accentText}>*</span>
+                  Title of Your Piece <span className="text-[#C41E2B]">*</span>
                 </label>
-                <span
-                  id="entryTitle-hint"
-                  className="lamo-playfair text-xs text-[#FDE6C4]/55 mt-1 mb-2"
-                >
-                  Official printed title.
-                </span>
                 <input
-                  ref={entryTitleRef}
-                  id="entryTitle"
-                  name="entryTitle"
+                  id="sub-title"
                   type="text"
                   required
-                  minLength={2}
-                  maxLength={200}
-                  enterKeyHint="next"
+                  placeholder="e.g. The Chair Across From Mine"
                   value={entryTitle}
-                  onChange={(e) => {
-                    markInteracted('entryTitle');
-                    setEntryTitle(e.target.value);
-                  }}
-                  onBlur={() => markBlurred('entryTitle')}
-                  aria-invalid={isFieldInvalid('entryTitle') ? 'true' : 'false'}
-                  aria-describedby={
-                    isFieldInvalid('entryTitle')
-                      ? 'entryTitle-hint entryTitle-error'
-                      : 'entryTitle-hint'
-                  }
-                  data-error="entryTitle-error"
-                  placeholder="Letters Left in the Frost"
-                  className={`lamo-input w-full rounded-xl bg-[#120103]/70 border border-[#FDE6C4]/18 hover:border-[#FDE6C4]/35 px-4 py-3.5 text-[#FFF9F2] placeholder:text-[#FDE6C4]/30 transition-colors ${
-                    isFieldInvalid('entryTitle') ? 'lamo-field-invalid' : ''
-                  }`}
+                  onChange={(e) => setEntryTitle(e.target.value)}
+                  className="w-full px-3.5 py-3 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:outline-none focus:border-[#C41E2B]"
                 />
-                <div
-                  id="entryTitle-error"
-                  data-visible={isFieldInvalid('entryTitle') ? 'true' : 'false'}
-                  className="lamo-error-msg lamo-playfair"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{fieldErrors.entryTitle}</span>
+              </div>
+
+              {/* Entry Type (Quick Pills) */}
+              <div>
+                <span className="block text-xs font-semibold text-[#3A3330] mb-2">
+                  Format
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {ENTRY_TYPES.map((type) => {
+                    const active = entryType === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setEntryType(type)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#181414] border-[#181414] text-white'
+                            : 'bg-white border-[#D9D0C7] text-[#5D5551] hover:border-[#181414]'
+                        }`}
+                      >
+                        {type}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* 6. Actual Entry */}
-              <div className="flex flex-col">
-                <div className="flex items-baseline justify-between gap-2">
+              {/* Actual Entry Text */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label
-                    htmlFor="entryContent"
-                    className="lamo-cinzel text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE6C4]/85"
+                    htmlFor="sub-content"
+                    className="block text-xs font-semibold text-[#3A3330]"
                   >
-                    Your Actual Entry <span aria-hidden="true" className={config.accentText}>*</span>
+                    Your Entry Text <span className="text-[#C41E2B]">*</span>
                   </label>
-                  <span className="text-[11px] font-mono text-[#FDE6C4]/55">
-                    {wordCount} {wordCount === 1 ? 'word' : 'words'} · min 10
+                  <span className="text-[11px] font-mono text-[#6E6662]">
+                    {wordCount} {wordCount === 1 ? 'word' : 'words'}
                   </span>
                 </div>
-                <span
-                  id="entryContent-hint"
-                  className="lamo-playfair text-xs text-[#FDE6C4]/55 mt-1 mb-2"
-                >
-                  Line breaks are preserved as typed.
-                </span>
                 <textarea
-                  ref={entryContentRef}
-                  id="entryContent"
-                  name="entryContent"
+                  id="sub-content"
+                  rows={10}
                   required
-                  spellCheck={true}
+                  placeholder="Write or paste your poem, letter, or prose here... (English, Hindi, Hinglish, or any language)"
                   value={entryContent}
-                  onChange={(e) => {
-                    markInteracted('entryContent');
-                    setEntryContent(e.target.value);
-                  }}
-                  onBlur={() => markBlurred('entryContent')}
-                  aria-invalid={isFieldInvalid('entryContent') ? 'true' : 'false'}
-                  aria-describedby={
-                    isFieldInvalid('entryContent')
-                      ? 'entryContent-hint entryContent-error'
-                      : 'entryContent-hint'
-                  }
-                  data-error="entryContent-error"
-                  placeholder="Write or paste your poem or short story here..."
-                  className={`lamo-textarea rounded-2xl bg-[#120103]/75 border border-[#FDE6C4]/18 hover:border-[#FDE6C4]/35 p-5 text-[#FFF9F2] leading-8 placeholder:text-[#FDE6C4]/30 transition-colors ${
-                    isFieldInvalid('entryContent') ? 'lamo-field-invalid' : ''
-                  }`}
+                  onChange={(e) => setEntryContent(e.target.value)}
+                  className="w-full px-4 py-3.5 rounded-xl bg-[#FAF7F2] border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm leading-relaxed focus:outline-none focus:border-[#C41E2B] focus:bg-white transition-colors resize-y"
                 />
-                <div
-                  id="entryContent-error"
-                  data-visible={isFieldInvalid('entryContent') ? 'true' : 'false'}
-                  className="lamo-error-msg lamo-playfair"
-                >
-                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{fieldErrors.entryContent}</span>
-                </div>
               </div>
 
-              {/* Submit Button (never disabled before click; disabled while submitting to prevent duplicate writes) */}
-              <div className="pt-2 space-y-3">
+              {/* Optional Theme Selector */}
+              <div>
+                <label
+                  htmlFor="sub-theme"
+                  className="block text-xs font-semibold text-[#3A3330] mb-2"
+                >
+                  Theme <span className="text-[#8E8580] font-normal">(optional)</span>
+                </label>
+                <div className="flex flex-wrap gap-2 mb-2.5">
+                  {OPTIONAL_THEMES.map((t) => {
+                    const active = theme === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setTheme(active ? '' : t)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#EEF5FC] border-[#24527A] text-[#24527A] font-semibold'
+                            : 'bg-white border-[#E7DFD6] text-[#5D5551] hover:border-[#24527A]'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  id="sub-theme"
+                  type="text"
+                  placeholder="Or type your own theme (optional)"
+                  value={theme}
+                  onChange={(e) => setTheme(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#E7DFD6] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:outline-none focus:border-[#24527A]"
+                />
+              </div>
+
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 text-xs text-[#991B1B] bg-[#FEF2F2] border border-[#FECACA] rounded-xl px-4 py-3"
+                >
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="pt-2">
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`lamo-btn w-full min-h-[52px] rounded-xl px-6 py-4 lamo-cinzel font-bold text-sm uppercase tracking-[0.2em] flex items-center justify-center gap-2.5 shadow-lg transition-all active:scale-[0.99] disabled:opacity-60 disabled:cursor-wait ${config.buttonClass}`}
+                  className="w-full min-h-[50px] py-3.5 px-6 rounded-full bg-[#C41E2B] hover:bg-[#9E1520] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
                 >
-                  <Send className="w-4 h-4" aria-hidden="true" />
-                  {isSubmitting ? 'Saving Entry...' : config.submitLabel}
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Submitting Entry {nextEntryNumber}...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>
+                        {nextEntryNumber === 1
+                          ? 'Submit Entry #1'
+                          : 'Submit Final Entry (#2 of 2)'}
+                      </span>
+                    </>
+                  )}
                 </button>
-
-                <p className="text-center lamo-playfair italic text-[11px] text-[#FDE6C4]/50">
-                  You retain 100% copyright to your work.
-                </p>
               </div>
             </form>
           </section>

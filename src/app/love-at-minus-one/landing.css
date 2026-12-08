@@ -1,0 +1,51 @@
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+
+:root {
+  --lamo-crimson: #c41e2b;
+  --lamo-crimson-hover: #9e1520;
+  --lamo-ice: #eef5fc;
+  --lamo-ice-border: #cfe2f4;
+  --lamo-ice-ink: #24527a;
+  --lamo-ink: #181414;
+  --lamo-muted: #5d5551;
+  --lamo-ivory: #faf7f2;
+  --lamo-mat: #f3ede4;
+  --lamo-rule: #e7dfd6;
+}
+
+.lamo-landing {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #ffffff;
+  color: var(--lamo-ink);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.lamo-serif {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+}
+
+.lamo-book-font {
+  font-family: 'Newsreader', Georgia, serif;
+}
+
+.lamo-mono {
+  font-family: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+.lamo-focus:focus-visible {
+  outline: 2px solid var(--lamo-crimson);
+  outline-offset: 2px;
+}
+
+.lamo-faq summary {
+  list-style: none;
+}
+
+.lamo-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.lamo-faq[open] .lamo-faq-plus {
+  transform: rotate(45deg);
+}

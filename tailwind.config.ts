@@ -103,6 +103,11 @@ export default {
 			fontFamily: {
 				sans: ['Inter', 'Poppins', 'system-ui', 'sans-serif'],
 				display: ['Poppins', 'Inter', 'system-ui', 'sans-serif'],
+				pixel: ['"Jersey 10"', 'Impact', 'sans-serif'],
+				script: ['"Caveat"', 'cursive'],
+				hand: ['"Patrick Hand"', '"Caveat"', 'cursive'],
+				jakarta: ['"Plus Jakarta Sans"', '"Inter"', 'system-ui', 'sans-serif'],
+				monoLabel: ['"Space Mono"', 'ui-monospace', 'monospace'],
 			},
 			keyframes: {
 				'accordion-down': {

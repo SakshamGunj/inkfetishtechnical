@@ -243,7 +243,7 @@ export function LoveAtMinusOneLanding() {
           className="absolute inset-0 -top-12 -bottom-12 pointer-events-none"
         >
           <img
-            src="/images/lamo-painterly-clouds.jpg"
+            src="/images/lamo-painterly-clouds.webp"
             alt=""
             fetchPriority="high"
             decoding="async"

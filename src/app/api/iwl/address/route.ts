@@ -116,8 +116,8 @@ export async function GET(request: Request) {
 
     const csvRecords = loadCsvCustomers();
 
-    // Admin helper to view all saved Firebase documents merged with the CSV
-    if (action === 'all') {
+    // Admin helper to view or download all saved Firebase documents merged with the CSV
+    if (action === 'all' || action === 'download_csv') {
       const firebaseRecords: Record<string, any> = {};
       const [snapPrimary, snapMirror] = await Promise.allSettled([
         withTimeout(getDocs(collection(db, IWL_ADDRESS_COLLECTION)), 3500),
@@ -149,14 +149,49 @@ export async function GET(request: Request) {
         const saved = firebaseRecords[r.cleanPhone];
         return {
           ...r,
+          recipientName: saved?.name || '',
           address: saved?.address || '',
           city: saved?.city || '',
           state: saved?.state || '',
           pincode: saved?.pincode || '',
-          status: saved?.status || 'Pending',
+          status: saved?.address ? saved?.status || 'Completed' : 'Pending',
           updatedAt: saved?.updatedAt || '',
         };
       });
+
+      if (action === 'download_csv') {
+        const esc = (v: any) => {
+          if (v === undefined || v === null) return '';
+          const s = String(v).replace(/\r?\n/g, ' ').trim();
+          return s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const header =
+          'Order Id,Reference Id,Customer Name,Customer Phone,Customer Email,Amount,Recipient Name,Full Address,City,State,Pincode,Address Status,Updated At';
+        const rows = merged.map((m) =>
+          [
+            esc(m.orderId),
+            esc(m.referenceId),
+            esc(m.name),
+            esc(m.phone),
+            esc(m.email),
+            esc(m.amount),
+            esc(m.recipientName),
+            esc(m.address),
+            esc(m.city),
+            esc(m.state),
+            esc(m.pincode),
+            esc(m.status),
+            esc(m.updatedAt),
+          ].join(',')
+        );
+        return new NextResponse([header, ...rows].join('\n'), {
+          headers: {
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="iwl_certificate_599_addresses_updated.csv"',
+          },
+        });
+      }
+
       return NextResponse.json({
         collection: IWL_ADDRESS_COLLECTION,
         totalOrders: merged.length,

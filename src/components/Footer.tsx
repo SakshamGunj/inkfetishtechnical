@@ -1,18 +1,22 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
-import { 
-  Instagram, Twitter, Linkedin, 
-  MoveRight, Feather, Mail, 
-  MapPin, Phone
+import {
+  Instagram,
+  MoveRight,
+  Feather,
+  ShoppingBag,
+  Mail,
+  CheckCircle2,
 } from 'lucide-react';
 
 const Footer = () => {
   const pathname = usePathname();
   const currentYear = new Date().getFullYear();
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
 
   // Hide global footer on festival app pages (register, submit, read)
   // Keep it on landing page (/poetry-festival-s2)
@@ -21,64 +25,110 @@ const Footer = () => {
   const footerLinks = {
     platform: [
       { name: 'Home', path: '/' },
+      { name: 'Publish Your Book', path: '/services' },
       { name: 'Anthology Hub', path: '/anthologies' },
-      { name: 'Author Directory', path: '/authors' },
-      { name: 'Master Bookstore', path: '/bookstore' },
       { name: 'Writing Contests', path: '/contests' },
+      { name: 'Master Bookstore', path: '/bookstore' },
       { name: 'Poetry Festival S2', path: '/poetry-festival-s2' },
     ],
     legacy: [
       { name: 'About Us', path: '/about-us' },
-      { name: 'Our Story', path: '/highlights' },
-      { name: 'Privacy Policy', path: '/privacy-policy' },
-      { name: 'Terms of Service', path: '/terms-of-service' },
+      { name: 'Support Center', path: '/support' },
+      { name: 'Author Directory', path: '/authors' },
+      { name: 'Hall of Fame', path: '/awards' },
       { name: 'Testimonials', path: '/testimonials' },
+      { name: 'Privacy Policy', path: '/privacy-policy' },
+      { name: 'Terms & Conditions', path: '/terms-of-service' },
+      { name: 'Refund & Cancellation', path: '/refund-policy' },
+      { name: 'Copyright & IP Policy', path: '/copyright-policy' },
+      { name: 'Cookie Policy', path: '/cookie-policy' },
+      { name: 'Grievance & Complaint', path: '/grievance-policy' },
+      { name: 'Disclaimer', path: '/disclaimer' },
     ],
-    connect: [
-      { name: 'Instagram', path: 'https://instagram.com/ink.fetish', icon: <Instagram size={16} /> },
-      { name: 'Contact Desk', path: '/contact' },
-    ]
+  };
+
+  const handleSubscribe = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !email.includes('@')) return;
+    setSubscribed(true);
+    setEmail('');
   };
 
   return (
-    <footer className="bg-[#FDFBF7] border-t border-ink-900/10 pt-24 pb-12 overflow-hidden relative">
-      {/* Decorative Background Element */}
-      <div className="absolute top-0 right-0 w-1/3 h-full bg-ink-900 opacity-[0.01] pointer-events-none transform skew-x-12 translate-x-1/2"></div>
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-16 lg:gap-24 mb-20">
-          
+    <footer className="notebook-paper border-t border-[#18181B]/15 pt-16 pb-10 text-[#18181B]">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-12 pb-14 md:grid-cols-2 lg:grid-cols-12 lg:gap-10">
           {/* Column 1: Brand & Mission */}
           <div className="lg:col-span-5">
-            <Link href="/" className="inline-block mb-10">
-              <div className="w-20 h-20 bg-white rounded-full border border-ink-900/10 flex items-center justify-center overflow-hidden shadow-sm transition-transform hover:scale-105 duration-500">
-                <img src="/images/inkfetish_logo.png" alt="Inkfetish Publication" className="w-[85%] h-[85%] object-contain" />
+            <Link href="/" className="mb-6 inline-flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-[#18181B]/20 bg-white shadow-xs">
+                <img
+                  src="/images/inkfetish_logo.png"
+                  alt="Inkfetish Publication"
+                  loading="lazy"
+                  className="h-[85%] w-[85%] object-contain"
+                />
+              </div>
+              <div>
+                <span className="block font-pixel text-3xl leading-none tracking-wide text-[#18181B]">
+                  INKFETISH
+                </span>
+                <span className="font-monoLabel text-[10px] font-bold uppercase tracking-[0.2em] text-[#52525B]">
+                  PUBLICATIONS
+                </span>
               </div>
             </Link>
-            <h2 className="text-3xl font-serif font-black text-ink-900 leading-tight mb-8">
-              Publishing the <span className="italic font-light">Legends</span> <br/> of Tomorrow, <span className="text-gold italic">Today.</span>
+
+            <h2 className="mb-4 font-jakarta text-2xl font-extrabold leading-tight tracking-tight text-[#18181B] sm:text-3xl">
+              Publishing the legends of tomorrow,{' '}
+              <span className="bg-[#F5C531] px-1.5 py-0.5">today.</span>
             </h2>
-            <p className="text-ink-600 font-sans font-light text-lg mb-10 max-w-md leading-relaxed">
-              Inkfetish is a premium publication house and a collective of 2 Lakh+ writers. We bridge the gap between digital creativity and physical craftsmanship.
+            <p className="mb-6 max-w-md font-jakarta text-sm leading-relaxed text-[#52525B]">
+              Inkfetish Publications is an independent publishing house and a
+              collective of 2 Lakh+ Indian writers — bridging digital drafts and
+              tangible print craft.
             </p>
-            <div className="flex gap-4">
-               <a href="https://instagram.com/ink.fetish" target="_blank" rel="noreferrer" className="w-10 h-10 rounded-full border border-ink-900/10 flex items-center justify-center text-ink-900 hover:bg-ink-900 hover:text-[#FDFBF7] transition-all">
-                 <Instagram size={18} />
-               </a>
-               <a href="#" className="w-10 h-10 rounded-full border border-ink-900/10 flex items-center justify-center text-ink-900 hover:bg-ink-900 hover:text-[#FDFBF7] transition-all">
-                 <Twitter size={18} />
-               </a>
+
+            <div className="flex items-center gap-2.5">
+              <a
+                href="https://instagram.com/ink.fetish"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Inkfetish on Instagram"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#18181B]/20 bg-[#FF5C8A] text-[#18181B] motion-safe:transition-transform motion-safe:hover:-translate-y-0.5"
+              >
+                <Instagram className="h-4 w-4" aria-hidden="true" />
+              </a>
+              <Link
+                href="/bookstore"
+                aria-label="Inkfetish Bookstore"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#18181B]/20 bg-[#F5C531] text-[#18181B] motion-safe:transition-transform motion-safe:hover:-translate-y-0.5"
+              >
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/contact"
+                aria-label="Contact Inkfetish"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#18181B]/20 bg-[#4ADE80] text-[#18181B] motion-safe:transition-transform motion-safe:hover:-translate-y-0.5"
+              >
+                <Mail className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
           </div>
 
           {/* Column 2: Platform Links */}
           <div className="lg:col-span-2">
-            <h3 className="text-[10px] font-sans font-black uppercase tracking-[0.4em] text-ink-400 mb-10 italic underline decoration-gold/30 underline-offset-8">Platform</h3>
-            <ul className="space-y-4">
+            <h3 className="mb-5 inline-block bg-[#DBEAFE] px-2 py-0.5 font-monoLabel text-[10px] font-bold uppercase tracking-[0.2em] text-[#18181B]">
+              PLATFORM
+            </h3>
+            <ul className="space-y-2.5">
               {footerLinks.platform.map((link) => (
-                <li key={link.name}>
-                  <Link href={link.path} className="text-xs font-sans uppercase tracking-[0.2em] font-black text-ink-600 hover:text-ink-900 transition-colors flex items-center group">
-                    <span className="w-0 group-hover:w-4 h-px bg-gold transition-all duration-300 mr-0 group-hover:mr-2"></span>
+                <li key={link.path}>
+                  <Link
+                    href={link.path}
+                    className="group inline-flex items-center font-jakarta text-sm font-semibold text-[#52525B] transition-colors hover:text-[#18181B]"
+                  >
+                    <span className="mr-0 h-0.5 w-0 bg-[#F5C531] transition-all duration-200 group-hover:mr-2 group-hover:w-3" />
                     {link.name}
                   </Link>
                 </li>
@@ -86,14 +136,19 @@ const Footer = () => {
             </ul>
           </div>
 
-          {/* Column 3: Legacy Links */}
+          {/* Column 3: Community & Legal */}
           <div className="lg:col-span-2">
-            <h3 className="text-[10px] font-sans font-black uppercase tracking-[0.4em] text-ink-400 mb-10 italic underline decoration-gold/30 underline-offset-8">Legacy</h3>
-            <ul className="space-y-4">
+            <h3 className="mb-5 inline-block bg-[#FCE7F3] px-2 py-0.5 font-monoLabel text-[10px] font-bold uppercase tracking-[0.2em] text-[#18181B]">
+              COMMUNITY &amp; LEGAL
+            </h3>
+            <ul className="space-y-2.5">
               {footerLinks.legacy.map((link) => (
-                <li key={link.name}>
-                  <Link href={link.path} className="text-xs font-sans uppercase tracking-[0.2em] font-black text-ink-600 hover:text-ink-900 transition-colors flex items-center group">
-                    <span className="w-0 group-hover:w-4 h-px bg-gold transition-all duration-300 mr-0 group-hover:mr-2"></span>
+                <li key={link.path}>
+                  <Link
+                    href={link.path}
+                    className="group inline-flex items-center font-jakarta text-sm font-semibold text-[#52525B] transition-colors hover:text-[#18181B]"
+                  >
+                    <span className="mr-0 h-0.5 w-0 bg-[#3B82F6] transition-all duration-200 group-hover:mr-2 group-hover:w-3" />
                     {link.name}
                   </Link>
                 </li>
@@ -101,46 +156,70 @@ const Footer = () => {
             </ul>
           </div>
 
-          {/* Column 4: Newsletter/CTA */}
+          {/* Column 4: Manila Notepad Inklist Box */}
           <div className="lg:col-span-3">
-             <div className="bg-white border border-ink-900/10 p-8 relative overflow-hidden group">
-                <div className="absolute top-0 right-0 w-24 h-24 bg-gold opacity-[0.03] rounded-full translate-x-1/2 -translate-y-1/2 transition-transform group-hover:scale-150 duration-700"></div>
-                <h4 className="text-xl font-serif font-black mb-6 leading-tight">Join The <span className="italic font-light">Cult.</span></h4>
-                <p className="text-[10px] font-sans text-ink-500 uppercase tracking-[0.2em] leading-relaxed mb-8 font-bold">
-                  Get early access to anthology submissions and exclusive writer resources.
-                </p>
-                <div className="space-y-4">
-                  <div className="relative">
-                    <input 
-                      type="email" 
-                      placeholder="ENTER EMAIL" 
-                      className="w-full bg-[#FDFBF7] border border-ink-900/10 px-4 py-4 text-[10px] font-sans uppercase tracking-widest focus:outline-none focus:border-ink-900 transition-colors"
-                    />
-                    <button className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-900">
-                      <MoveRight size={16} />
-                    </button>
-                  </div>
-                </div>
-             </div>
-          </div>
+            <div className="relative border border-[#18181B]/20 bg-[#F7E8B5] p-6 shadow-[4px_4px_0_0_rgba(24,24,27,0.12)]">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-2.5 right-6 h-4 w-12 rotate-2 border border-[#18181B]/10 bg-[#DBEAFE]/90"
+              />
+              <h4 className="mb-2 font-script text-2xl font-bold text-[#18181B]">
+                Join The Inklist
+              </h4>
+              <p className="mb-5 font-monoLabel text-[10px] font-bold uppercase leading-relaxed tracking-wider text-[#18181B]/80">
+                Early anthology calls, national contest openings &amp; writer
+                notes.
+              </p>
 
+              {subscribed ? (
+                <div className="flex items-center gap-2 border border-[#18181B]/20 bg-white px-3.5 py-3 font-jakarta text-xs font-semibold text-[#18181B]">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-[#10B981]"
+                    aria-hidden="true"
+                  />
+                  <span>You&apos;re on the Inklist!</span>
+                </div>
+              ) : (
+                <form onSubmit={handleSubscribe} className="relative flex">
+                  <label htmlFor="footer-inklist-email" className="sr-only">
+                    Email address
+                  </label>
+                  <input
+                    id="footer-inklist-email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="ENTER EMAIL"
+                    className="w-full border border-[#18181B]/30 bg-white px-3 py-3 pr-11 font-monoLabel text-[11px] uppercase tracking-wider text-[#18181B] placeholder:text-[#52525B]/60 focus:border-[#18181B] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label="Subscribe to Inklist"
+                    className="flex shrink-0 items-center justify-center border border-l-0 border-[#18181B]/30 bg-[#18181B] px-3.5 text-white transition-colors hover:bg-[#3B82F6]"
+                  >
+                    <MoveRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-12 border-t border-ink-900/10 flex flex-col md:flex-row justify-between items-center gap-6">
-           <div className="flex items-center gap-3 text-ink-400 group cursor-default">
-             <Feather className="w-4 h-4 group-hover:text-gold transition-colors duration-500" strokeWidth={1} />
-             <span className="text-[9px] font-sans uppercase tracking-[0.5em] font-black italic">Inkfetish Publication • Estd 2025</span>
-           </div>
-           
-           <div className="text-[9px] font-sans uppercase tracking-[0.3em] font-bold text-ink-400 flex flex-wrap justify-center gap-x-8 gap-y-2">
-             <p>© {currentYear} Inkfetish. Individual rights belong to respective authors.</p>
-           </div>
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-[#18181B]/15 pt-8 pb-20 sm:flex-row lg:pb-0">
+          <div className="flex items-center gap-2.5 text-[#52525B]">
+            <Feather className="h-4 w-4 text-[#18181B]" aria-hidden="true" />
+            <span className="font-monoLabel text-[10px] font-bold uppercase tracking-[0.22em]">
+              Inkfetish Publication · Estd 2019 · New Delhi, India
+            </span>
+          </div>
+          <p className="font-monoLabel text-[10px] uppercase tracking-wider text-[#52525B]">
+            © {currentYear} Inkfetish. Individual rights belong to respective
+            authors.
+          </p>
         </div>
       </div>
-
-      {/* Editorial Branding Lines */}
-      <div className="absolute bottom-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-gold/30 to-transparent"></div>
     </footer>
   );
 };

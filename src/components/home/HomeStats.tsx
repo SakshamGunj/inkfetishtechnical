@@ -1,91 +1,205 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
+import { WashiSticker } from './NotebookPrimitives';
 
-const stats = [
-  { value: "₹5,75,000+", label: "Total Prize Money", sub: "Given Away To Indian Writers" },
-  { value: "1,155+", label: "Writers Competed", sub: "Across All Our Contests" },
-  { value: "165+", label: "Anthology Writers", sub: "Published in Our Anthologies" },
-  { value: "48", label: "Books Sold", sub: "In Just 32 Hours" }
+const RESULT_CARDS = [
+  {
+    value: '₹5,75,000+',
+    label: 'TOTAL PRIZE MONEY PAID',
+    sub: 'Awarded directly to Indian writers across national competitions.',
+    bgClass: 'bg-[#BFDBFE]',
+    tapeClass: 'bg-[#FEF08A]/90',
+  },
+  {
+    value: '1,155+',
+    label: 'WRITERS COMPETED',
+    sub: 'Poets and storytellers who stepped onto the national stage.',
+    bgClass: 'bg-[#FDE68A]',
+    tapeClass: 'bg-[#DBEAFE]/90',
+  },
+  {
+    value: '165+',
+    label: 'ANTHOLOGY CO-AUTHORS',
+    sub: 'Writers published in tangible, ISBN-registered print books.',
+    bgClass: 'bg-[#BBF7D0]',
+    tapeClass: 'bg-[#FCE7F3]/90',
+  },
+  {
+    value: '98%+',
+    label: 'VERIFIED DELIVERY RATE',
+    sub: 'Documented fulfillment across prizes, kits, medals, and books.',
+    bgClass: 'bg-[#FBCFE8]',
+    tapeClass: 'bg-[#D1FAE5]/90',
+  },
 ];
 
-const timeline = [
-  { year: "2024", event: "We started with a poetry contest. 120 writers. ₹50,000 prize pool." },
-  { year: "2025", event: "We ran three events. 715+ writers. ₹2,25,000 in prizes." },
-  { year: "2026", event: "Indian Writers League Season 1. 550+ writers. ₹1,50,000. Medals, kits, letters." },
-  { year: "2027", event: "What comes next is bigger. And you're invited." }
+const TIMELINE = [
+  {
+    year: '2024',
+    tag: 'SEASON ONE',
+    event: 'Started with one poetry contest. 120 writers. ₹50,000 prize pool.',
+  },
+  {
+    year: '2025',
+    tag: 'MOMENTUM',
+    event: 'Ran three national events. 715+ writers. ₹2,25,000 paid in prizes.',
+  },
+  {
+    year: '2026',
+    tag: 'THE LEAGUE',
+    event:
+      'Indian Writers League S1. 550+ writers. ₹1,50,000, physical kits & medals.',
+  },
+  {
+    year: '2027',
+    tag: 'NEXT CHAPTER',
+    event: 'Season 2, new anthologies, and bigger stages. And you’re invited.',
+  },
+];
+
+const PINBOARD_MOMENTS: {
+  src: string;
+  alt: string;
+  label: string;
+  tone: 'mint' | 'yellow' | 'pink' | 'blue' | 'gold' | 'cream';
+  rotate: string;
+}[] = [
+  {
+    src: '/images/petals_scars_1.jpg',
+    alt: 'Petals and Scars printed anthology spread',
+    label: '48 SOLD IN 32H',
+    tone: 'mint',
+    rotate: '-rotate-2',
+  },
+  {
+    src: '/images/iwl_kit.png',
+    alt: 'Golden Quill trophy and winner medal kit',
+    label: 'WINNER KITS',
+    tone: 'yellow',
+    rotate: 'rotate-2',
+  },
+  {
+    src: '/images/anwesha-profile.jpg',
+    alt: 'Inkfetish published author Anwesha portrait',
+    label: 'OUR AUTHORS',
+    tone: 'pink',
+    rotate: '-rotate-1',
+  },
+  {
+    src: '/images/bharat-pride-mockup.jpg',
+    alt: 'Certificate of Honor and Indian Honor medal',
+    label: 'HONOUR MEDALS',
+    tone: 'blue',
+    rotate: 'rotate-2',
+  },
+  {
+    src: '/images/iwl-season-2-preview.jpg',
+    alt: 'Indian Writers League Season 2 crest artwork',
+    label: 'IWL SEASON 2',
+    tone: 'gold',
+    rotate: '-rotate-2',
+  },
+  {
+    src: '/authors/sharmila.jpg',
+    alt: 'Published Inkfetish author Sharmila Maitra portrait',
+    label: 'PUBLISHED VOICES',
+    tone: 'cream',
+    rotate: 'rotate-1',
+  },
 ];
 
 export function HomeStats() {
   return (
-    <section className="py-24 md:py-32 bg-white relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-24">
-          <h3 className="text-[10px] font-sans uppercase tracking-[0.4em] text-gold font-black mb-6">THE PROOF</h3>
-          <h4 className="text-3xl md:text-5xl lg:text-6xl font-serif font-black uppercase tracking-tighter leading-none mb-6">
-            &quot;The Numbers Don&apos;t Lie.&quot;
-          </h4>
-          <p className="text-lg text-ink-600 font-sans max-w-2xl mx-auto italic">
-            Built slowly. Delivered consistently. Trusted completely.
+    <section className="py-16 md:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Part A: The Results (Screen 8 Layout) */}
+        <div className="mb-12 max-w-2xl">
+          <h2 className="mb-3 font-script text-4xl font-bold text-[#18181B] sm:text-5xl">
+            The results
+          </h2>
+          <p className="font-jakarta text-sm leading-relaxed text-[#52525B] sm:text-base">
+            These aren&apos;t marketing numbers padded for slides. Every rupee
+            was paid. Every physical book was shipped. Every writer&apos;s name
+            was printed with care.
           </p>
         </div>
 
-        {/* Big Stat Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 md:gap-16 mb-32">
-          {stats.map((stat, i) => (
-            <motion.div 
-              key={i}
-              initial={{ opacity: 0, scale: 0.9 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ delay: i * 0.1 }}
-              viewport={{ once: true }}
-              className="text-center group"
+        {/* 4 Pastel Taped Metric Cards */}
+        <div className="mb-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {RESULT_CARDS.map((card) => (
+            <div
+              key={card.label}
+              className={`scroll-reveal relative border border-[#18181B]/15 p-6 shadow-[4px_4px_0_0_rgba(24,24,27,0.08)] ${card.bgClass}`}
             >
-              <div className="text-4xl md:text-6xl font-serif font-black text-ink-900 mb-4 group-hover:text-gold transition-colors duration-500 italic tracking-tighter">
-                {stat.value}
-              </div>
-              <div className="space-y-1">
-                <div className="text-[10px] font-sans font-black uppercase tracking-[0.2em] text-ink-900 leading-none">{stat.label}</div>
-                <div className="text-[9px] font-sans text-ink-400 uppercase tracking-widest leading-relaxed mt-2">{stat.sub}</div>
-              </div>
-            </motion.div>
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute -top-2.5 left-1/2 h-4 w-14 -translate-x-1/2 -rotate-2 border border-[#18181B]/10 ${card.tapeClass}`}
+              />
+              <p className="font-jakarta text-3xl font-extrabold tracking-tight text-[#18181B] sm:text-4xl">
+                {card.value}
+              </p>
+              <p className="mt-2 font-monoLabel text-[10px] font-bold uppercase tracking-wider text-[#18181B]">
+                {card.label}
+              </p>
+              <p className="mt-2 font-jakarta text-xs leading-relaxed text-[#18181B]/75">
+                {card.sub}
+              </p>
+            </div>
           ))}
         </div>
 
-        <div className="max-w-3xl mx-auto mb-32 text-center py-12 border-y border-ink-900/10">
-           <p className="text-xl md:text-2xl font-serif font-black text-ink-900 uppercase italic tracking-tighter leading-tight">
-             &quot;These aren&apos;t marketing numbers. Every rupee was paid. Every book was shipped. Every name was printed.&quot;
-           </p>
+        {/* Notebook Growth Timeline */}
+        <div className="scroll-reveal mb-20 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {TIMELINE.map((item) => (
+            <div
+              key={item.year}
+              className="border border-[#18181B]/15 bg-white p-5 shadow-[3px_3px_0_0_rgba(24,24,27,0.06)]"
+            >
+              <div className="mb-3 flex items-center justify-between border-b border-[#18181B]/10 pb-2">
+                <span className="font-pixel text-3xl font-normal leading-none text-[#18181B]">
+                  {item.year}
+                </span>
+                <span className="bg-[#FAF8F3] px-2 py-0.5 font-monoLabel text-[9px] font-bold uppercase tracking-wider text-[#52525B]">
+                  {item.tag}
+                </span>
+              </div>
+              <p className="font-jakarta text-sm leading-relaxed text-[#52525B]">
+                {item.event}
+              </p>
+            </div>
+          ))}
         </div>
 
-        {/* Growth Story Timeline */}
-        <div className="relative">
-          <div className="absolute top-0 left-0 w-px h-full bg-ink-900/5 hidden md:block md:left-1/2" />
-          
-          <div className="space-y-16 md:space-y-24">
-            {timeline.map((item, i) => (
-              <motion.div 
-                key={i}
-                initial={{ opacity: 0, x: i % 2 === 0 ? -30 : 30 }}
-                whileInView={{ opacity: 1, x: 0 }}
-                viewport={{ once: true }}
-                className={`relative flex flex-col md:flex-row items-center gap-8 ${i % 2 === 0 ? 'md:text-right' : 'md:flex-row-reverse md:text-left'}`}
+        {/* Part B: Scrapbook Pinboard (Screen 2 Layout) */}
+        <div className="scroll-reveal relative border border-[#18181B]/15 bg-white/75 p-6 shadow-[6px_6px_0_0_rgba(24,24,27,0.08)] sm:p-10">
+          <div className="mb-10 text-center">
+            <p className="mb-1 font-script text-2xl text-[#52525B]">
+              inside inkfetish
+            </p>
+            <h3 className="font-pixel text-4xl font-normal uppercase leading-none tracking-[0.02em] text-[#18181B] sm:text-5xl">
+              JUST REAL BOOKS &amp; REAL MOMENTS
+            </h3>
+          </div>
+
+          <div className="grid grid-cols-2 gap-6 md:grid-cols-3 md:gap-8">
+            {PINBOARD_MOMENTS.map((item) => (
+              <div
+                key={item.label}
+                className={`polaroid-frame relative p-2.5 pb-4 motion-safe:hover:rotate-0 motion-safe:hover:-translate-y-1 ${item.rotate}`}
               >
-                {/* Year Marker */}
-                <div className="md:w-1/2 flex flex-col justify-center">
-                  <div className="text-4xl md:text-7xl font-serif font-black text-ink-900/10 group-hover:text-gold/20 transition-colors uppercase italic tracking-tighter leading-none mb-4">{item.year}</div>
+                <div className="mb-2 flex justify-start">
+                  <WashiSticker tone={item.tone}>{item.label}</WashiSticker>
                 </div>
-
-                {/* Dot */}
-                <div className="absolute left-1/2 -translate-x-1/2 w-4 h-4 bg-white border-2 border-gold rounded-full z-10 hidden md:block" />
-
-                <div className="md:w-1/2 flex flex-col justify-center p-8 bg-[#FDFBF7] border border-ink-900/5 shadow-sm">
-                   <p className="text-xs md:text-sm font-sans font-black uppercase tracking-widest text-ink-900 leading-relaxed italic">
-                      {item.event}
-                   </p>
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3ECE0]">
+                  <img
+                    src={item.src}
+                    alt={item.alt}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         </div>

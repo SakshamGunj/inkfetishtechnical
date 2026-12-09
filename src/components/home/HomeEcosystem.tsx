@@ -1,75 +1,145 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
-import { MoveRight, BookOpen, Trophy, Layers } from 'lucide-react';
 import Link from 'next/link';
+import { MoveRight } from 'lucide-react';
 
-const paths = [
+const ECOSYSTEM_FOLDERS = [
   {
-    path: "PATH 1",
-    title: "Publish Your Book",
-    desc: "For the writer with a manuscript and a dream. Professional cover design. ISBN. Editing. Distribution. Royalties up to 100%.",
-    link: "/services",
-    icon: <BookOpen className="w-8 h-8 text-gold" />,
-    cta: "Start Publishing"
+    pathTag: 'PATH #01 · BOOK PUBLISHING',
+    tabClass: 'bg-[#3B82F6] text-white',
+    bodyClass: 'bg-[#161618] text-white border border-[#18181B]',
+    metaClass: 'text-[#93C5FD]',
+    descClass: 'text-white/75',
+    linkClass: 'text-[#F5C531] hover:text-white',
+    meta: 'ISBN · CUSTOM COVER · EDITING · AUTHOR SITE',
+    title: 'Publish Your Book',
+    desc: 'For the writer with a finished draft and a serious dream. Custom cover design, official ISBN registration, line editing, global distribution, and 70%–100% royalties.',
+    cta: 'SEE PUBLISHING PACKAGES',
+    href: '/services',
+    image: '/margins-mockup.png',
+    imageAlt: 'Custom published book mockup by Inkfetish',
+    imageWrapClass: 'bg-[#FAF8F3]',
+    tapeClass: 'bg-[#93C5FD]/85',
   },
   {
-    path: "PATH 2",
-    title: "Join A Writing Contest",
-    desc: "For the writer who wants to compete, win, and be seen. National-level competitions. Prize pools up to ₹1,50,000. Fair judging.",
-    link: "/contests",
-    icon: <Trophy className="w-8 h-8 text-gold" />,
-    cta: "See Live Contests"
+    pathTag: 'PATH #02 · INDIAN WRITERS LEAGUE',
+    tabClass: 'bg-[#F5C531] text-[#18181B]',
+    bodyClass: 'bg-[#F5C531] text-[#18181B] border border-[#18181B]/25',
+    metaClass: 'text-[#18181B]/75',
+    descClass: 'text-[#18181B]/85',
+    linkClass: 'text-[#18181B] underline decoration-2 underline-offset-4',
+    meta: (
+      <>
+        <span className="font-jakarta font-bold">₹</span>5,75,000+ PAID · 1,155+
+        WRITERS · MEDALS &amp; KITS
+      </>
+    ),
+    title: 'National Writing Contests',
+    desc: 'From 120 writers in our debut season to 550+ competitors in IWL Season 1 with ₹1,50,000 in prizes, physical medals, winner kits, and letters of honour.',
+    cta: 'JOIN LIVE CONTEST',
+    href: '/contests',
+    image: '/images/iwl_kit.png',
+    imageAlt: 'Indian Writers League golden trophy, medal, and certificate kit',
+    imageWrapClass: 'bg-white',
+    tapeClass: 'bg-white/80',
   },
   {
-    path: "PATH 3",
-    title: "Join An Anthology",
-    desc: "For the writer who wants to be published — now. Submit your piece. See your name in a real, printed book. Receive your moment.",
-    link: "/anthologies",
-    icon: <Layers className="w-8 h-8 text-gold" />,
-    cta: "Explore Anthologies"
-  }
+    pathTag: 'PATH #03 · CELEBRATED ANTHOLOGIES',
+    tabClass: 'bg-[#FF5C8A] text-white',
+    bodyClass: 'bg-white text-[#18181B] border-2 border-[#18181B]',
+    metaClass: 'text-[#FF5C8A]',
+    descClass: 'text-[#52525B]',
+    linkClass: 'text-[#18181B] hover:text-[#3B82F6]',
+    meta: '165+ WRITERS IN PRINT · NATIONWIDE SHIPPING',
+    title: 'Co-Author In Print',
+    desc: 'For the writer ready to hold a physical paperback with their name printed inside — not just a forgotten PDF. Submit your piece and join our next print collection.',
+    cta: 'EXPLORE ANTHOLOGIES',
+    href: '/anthologies',
+    image: '/images/hearts-under-construction-cover.jpg',
+    imageAlt: 'Hearts Under Construction poetry anthology cover',
+    imageWrapClass: 'bg-[#18181B]',
+    tapeClass: 'bg-[#FCE7F3]/90',
+  },
 ];
 
 export function HomeEcosystem() {
   return (
-    <section className="py-24 md:py-32 bg-[#FDFBF7] relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center mb-24">
-          <h3 className="text-[10px] font-sans uppercase tracking-[0.4em] text-gold font-black mb-6">THREE PATHS. ONE BRAND.</h3>
-          <h4 className="text-3xl md:text-5xl lg:text-6xl font-serif font-black uppercase tracking-tighter leading-none mb-4">
-            &quot;However You Want to Grow <br/>
-            <span className="italic font-light text-ink-600 block mt-2 lowercase">We Have the Path.&quot;</span>
-          </h4>
+    <section className="py-16 md:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        <div className="mb-12 text-center md:text-left">
+          <p className="mb-2 font-script text-2xl text-[#52525B]">
+            three paths. one house.
+          </p>
+          <h2 className="font-pixel text-5xl font-normal uppercase leading-none tracking-[0.02em] text-[#18181B] sm:text-6xl md:text-7xl">
+            HOW WE GROW YOUR CRAFT
+          </h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
-          {paths.map((item, i) => (
-            <motion.div 
-              key={i}
-              initial={{ opacity: 0, scale: 0.98 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ delay: i * 0.1 }}
-              viewport={{ once: true }}
-              className="bg-white p-12 md:p-14 border border-ink-900/5 shadow-sm group hover:border-gold/30 hover:shadow-2xl transition-all duration-700 h-full flex flex-col"
-            >
-              <div className="text-[10px] font-sans font-black uppercase tracking-[0.4em] text-ink-300 mb-8 border-b border-ink-900/5 pb-4">
-                {item.path}
+        <div className="space-y-10">
+          {ECOSYSTEM_FOLDERS.map((folder, index) => (
+            <div key={folder.pathTag} className="scroll-reveal">
+              {/* Angled Folder Tab */}
+              <div
+                className={`folder-tab-clip inline-block px-5 py-2 pr-9 font-monoLabel text-[11px] font-bold uppercase tracking-wider ${folder.tabClass}`}
+              >
+                {folder.pathTag}
               </div>
-              <div className="w-16 h-16 rounded-full bg-[#FDFBF7] border border-ink-900/5 flex items-center justify-center mb-10 group-hover:scale-110 transition-transform duration-500">
-                {item.icon}
+
+              {/* Manila Folder Body */}
+              <div
+                className={`grid grid-cols-1 items-center gap-8 p-6 shadow-[6px_6px_0_0_rgba(24,24,27,0.1)] sm:p-10 lg:grid-cols-12 ${folder.bodyClass}`}
+              >
+                <div className="lg:col-span-7">
+                  <p
+                    className={`mb-3 font-monoLabel text-[10px] font-bold uppercase tracking-[0.18em] ${folder.metaClass}`}
+                  >
+                    {folder.meta}
+                  </p>
+                  <h3 className="mb-4 font-jakarta text-3xl font-extrabold tracking-tight sm:text-4xl">
+                    {folder.title}
+                  </h3>
+                  <p
+                    className={`mb-7 max-w-xl font-jakarta text-sm leading-relaxed sm:text-base ${folder.descClass}`}
+                  >
+                    {folder.desc}
+                  </p>
+                  <Link
+                    href={folder.href}
+                    className={`inline-flex items-center gap-2 font-monoLabel text-xs font-bold uppercase tracking-wider transition-colors ${folder.linkClass}`}
+                  >
+                    <span>{folder.cta}</span>
+                    <MoveRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
+
+                {/* Right Taped Visual */}
+                <div className="lg:col-span-5">
+                  <div
+                    className={`relative mx-auto max-w-sm border border-[#18181B]/15 p-2.5 shadow-lg ${
+                      index % 2 === 0 ? 'rotate-1' : '-rotate-1'
+                    } ${folder.imageWrapClass}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -top-2.5 left-6 h-4 w-14 -rotate-3 border border-[#18181B]/10 ${folder.tapeClass}`}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute -top-2.5 right-6 h-4 w-14 rotate-3 border border-[#18181B]/10 ${folder.tapeClass}`}
+                    />
+                    <div className="aspect-[16/10] w-full overflow-hidden">
+                      <img
+                        src={folder.image}
+                        alt={folder.imageAlt}
+                        loading="lazy"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
-              <h5 className="text-2xl font-serif font-black uppercase tracking-tighter mb-6">{item.title}</h5>
-              <p className="text-xs text-ink-500 font-sans font-black uppercase tracking-[0.1em] leading-relaxed italic mb-12 flex-grow">
-                {item.desc}
-              </p>
-              <Link href={item.link} className="group/btn">
-                 <button className="flex items-center gap-4 text-[10px] font-sans font-black uppercase tracking-[0.3em] text-ink-900 group-hover/btn:translate-x-2 transition-transform">
-                    {item.cta} <MoveRight size={14} className="text-gold" />
-                 </button>
-              </Link>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>

@@ -1,89 +1,132 @@
 'use client';
 
 import React from 'react';
-import { motion } from 'framer-motion';
-import { MoveRight, Zap } from 'lucide-react';
 import Link from 'next/link';
+import { MoveRight } from 'lucide-react';
 
-const anthologies = [
+const FEATURED_WORKS = [
   {
-    title: "Petals and Scars",
-    desc: "Our first masterpiece. 48 copies sold in the first 32 hours. Writers held it and cried.",
-    image: "/images/petals_scars_1.jpg",
-    meta: "Published 2024"
+    title: 'Petals & Scars',
+    tabLabel: 'PUBLISHED 2024 · 48 SOLD IN 32 HRS',
+    tabClass: 'bg-[#F3ECE0] text-[#18181B] border border-b-0 border-[#18181B]/15',
+    cardClass: 'bg-white border border-[#18181B]/15',
+    desc: 'Our first winners’ collection. 48 printed copies sold in the first 32 hours — writers held it and cried.',
+    image: '/images/petals_scars_1.jpg',
+    alt: 'Petals and Scars printed anthology open spread and cover',
+    href: '/anthologies',
   },
   {
-    title: "Shakespeare & What Remained",
-    desc: "A poetry anthology born from fierce competition. The kind of book that makes you sit quietly.",
-    image: "/images/shakespeare_front_cover_with_bg.jpg",
-    meta: "Published 2025"
+    title: 'Shakespeare & What Remained',
+    tabLabel: 'PUBLISHED 2025 · 178 CO-AUTHORS',
+    tabClass: 'bg-[#18181B] text-white',
+    cardClass: 'bg-[#18181B] text-white border border-[#18181B]',
+    desc: 'A poetry anthology born from fierce national competition. The kind of book that makes you sit quietly.',
+    image: '/images/shakespeare_front_cover_with_bg.jpg',
+    alt: 'Shakespeare and What Remained physical book standing on wooden desk',
+    href: '/anthologies',
   },
   {
-    title: "Love at Minus One",
-    desc: "165 writers. 165 ways to write about love. One book that captured all of it.",
-    image: "/images/love-at-minus-one-cover.jpg",
-    meta: "Published 2025"
-  }
+    title: 'Love at -1°C',
+    tabLabel: 'PUBLISHED 2025 · 200 AUTHORS',
+    tabClass: 'bg-[#F5C531] text-[#18181B] border border-b-0 border-[#18181B]/20',
+    cardClass: 'bg-white border border-[#18181B]/15',
+    desc: '200 writers. 200 ways to write about love. One unforgettable printed collection that captured all of it.',
+    image: '/images/love-at-minus-one-cover.jpg',
+    alt: 'Love at Minus One poetry anthology front cover',
+    href: '/anthologies',
+  },
+  {
+    title: 'The Margins',
+    tabLabel: 'SEASON 2 · TOP 200 POETS',
+    tabClass: 'bg-[#B7F0CC] text-[#18181B] border border-b-0 border-[#18181B]/15',
+    cardClass: 'bg-white border border-[#18181B]/15',
+    desc: 'Presenting the top 200 poets from Poetry Festival Season 2 — where stories live between the lines.',
+    image: '/margins-mockup.png',
+    alt: 'The Margins Season 2 poetry anthology book mockup',
+    href: '/anthologies',
+  },
 ];
 
 export function HomeAnthologyHighlight() {
   return (
-    <section className="py-24 md:py-32 bg-[#FDFBF7] relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 mb-24 items-end">
-           <div className="lg:col-span-8">
-              <h3 className="text-[10px] font-sans uppercase tracking-[0.4em] text-gold font-black mb-6">STORIES THAT FOUND A HOME</h3>
-              <h4 className="text-3xl md:text-5xl lg:text-7xl font-serif font-black uppercase tracking-tighter leading-none mb-4">
-                &quot;165+ Writers Decided Their <br/>
-                <span className="italic font-light text-ink-600 block mt-2 lowercase">Words Deserved a Page.&quot;</span>
-              </h4>
-           </div>
-           <div className="lg:col-span-4">
-              <p className="text-base text-ink-600 font-sans italic border-l-4 border-gold/20 pl-6 mb-8">
-                &quot;What if Indian writers had a real anthology — not a PDF, but an actual, beautiful, printed book with their name inside it?&quot;
-              </p>
-           </div>
+    <section className="py-16 md:py-24">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+        {/* Header Row */}
+        <div className="mb-12 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
+          <div>
+            <p className="mb-2 font-script text-2xl text-[#52525B]">
+              printed &amp; held across india
+            </p>
+            <h2 className="font-pixel text-5xl font-normal uppercase leading-none tracking-[0.02em] text-[#18181B] sm:text-6xl md:text-7xl">
+              FEATURED WORKS
+            </h2>
+          </div>
+
+          <Link
+            href="/bookstore"
+            className="inline-flex items-center gap-2 border border-[#18181B] bg-white px-4 py-2.5 font-monoLabel text-xs font-bold uppercase tracking-wider text-[#18181B] shadow-[3px_3px_0_0_rgba(24,24,27,0.12)] transition-colors hover:bg-[#F5C531]"
+          >
+            <span>EXPLORE BOOKSTORE</span>
+            <MoveRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mb-24">
-          {anthologies.map((book, i) => (
-            <motion.div 
-              key={i}
-              initial={{ opacity: 0, scale: 0.95 }}
-              whileInView={{ opacity: 1, scale: 1 }}
-              transition={{ delay: i * 0.1 }}
-              viewport={{ once: true }}
-              className="flex flex-col group"
-            >
-              <div className="relative aspect-[3/4] overflow-hidden mb-8 border border-ink-900/10 shadow-xl group-hover:shadow-2xl transition-all duration-700">
-                <img 
-                  src={book.image} 
-                  alt={book.title} 
-                  className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 group-hover:scale-105 transition-all duration-700" 
-                />
-                <div className="absolute inset-x-0 bottom-0 p-8 translate-y-full group-hover:translate-y-0 transition-transform duration-500 bg-ink-900/90 backdrop-blur-md">
-                   <p className="text-[9px] font-sans text-gold font-black uppercase tracking-widest leading-none mb-2">{book.meta}</p>
-                   <h5 className="text-xl font-serif font-black text-white italic tracking-tighter uppercase">{book.title}</h5>
+        {/* 2x2 Folder-Tabbed Gallery */}
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:gap-10">
+          {FEATURED_WORKS.map((work) => {
+            const isDark = work.cardClass.includes('bg-[#18181B]');
+            return (
+              <Link
+                key={work.title}
+                href={work.href}
+                className="scroll-reveal group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3B82F6]"
+              >
+                <div
+                  className={`folder-tab-clip inline-block px-4 py-1.5 pr-8 font-monoLabel text-[10px] font-bold uppercase tracking-wider ${work.tabClass}`}
+                >
+                  {work.tabLabel}
                 </div>
-              </div>
-              <p className="text-xs text-ink-500 font-sans font-black uppercase tracking-[0.1em] leading-relaxed italic mb-4">
-                {book.desc}
-              </p>
-            </motion.div>
-          ))}
-        </div>
 
-        <div className="flex flex-col sm:flex-row gap-8 justify-center">
-           <Link href="/anthologies" className="group">
-              <button className="bg-ink-900 text-white font-sans uppercase tracking-[0.2em] py-8 px-10 text-[10px] font-black hover:bg-gold hover:text-ink-900 transition-all border border-ink-900 shadow-2xl flex items-center gap-4">
-                 See Our Anthologies <MoveRight size={14} />
-              </button>
-           </Link>
-           <Link href="/contests" className="group">
-              <button className="bg-[#FDFBF7] text-ink-900 font-sans uppercase tracking-[0.2em] py-8 px-10 text-[10px] font-black hover:bg-ink-900 hover:text-white transition-all border border-ink-900 flex items-center gap-4">
-                 Join the Next Anthology <Zap size={14} className="text-gold" />
-              </button>
-           </Link>
+                <div
+                  className={`overflow-hidden p-4 shadow-[5px_5px_0_0_rgba(24,24,27,0.08)] sm:p-5 ${work.cardClass}`}
+                >
+                  <div className="aspect-[4/3] w-full overflow-hidden bg-[#F3ECE0]">
+                    <img
+                      src={work.image}
+                      alt={work.alt}
+                      loading="lazy"
+                      className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.03]"
+                    />
+                  </div>
+
+                  <div className="mt-5 flex items-start justify-between gap-4">
+                    <div>
+                      <h3 className="font-jakarta text-xl font-extrabold tracking-tight sm:text-2xl">
+                        {work.title}
+                      </h3>
+                      <p
+                        className={`mt-1.5 font-jakarta text-sm leading-relaxed ${
+                          isDark ? 'text-white/75' : 'text-[#52525B]'
+                        }`}
+                      >
+                        {work.desc}
+                      </p>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1 flex h-8 w-8 shrink-0 items-center justify-center border transition-colors ${
+                        isDark
+                          ? 'border-white/25 text-white group-hover:bg-[#F5C531] group-hover:text-[#18181B]'
+                          : 'border-[#18181B]/20 text-[#18181B] group-hover:bg-[#18181B] group-hover:text-white'
+                      }`}
+                    >
+                      <MoveRight className="h-4 w-4" />
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </div>
     </section>

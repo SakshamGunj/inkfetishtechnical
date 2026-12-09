@@ -9,6 +9,10 @@ import {
   markLoveAtMinusOneFailed,
   markLoveAtMinusOnePaid,
 } from '@/lib/loveAtMinusOnePayment';
+import {
+  markGipcKitFailed,
+  markGipcKitPaid,
+} from '@/lib/gipcKitPayment';
 
 // Force Node.js runtime for crypto support
 export const runtime = 'nodejs';
@@ -185,6 +189,23 @@ export async function POST(request: Request) {
           console.log(`Love at Minus One webhook ${orderId}: marked=${result.marked}, leadId=${result.leadId}`);
         } catch (err) {
           console.error('Failed to mark Love at Minus One paid from webhook', err);
+        }
+
+      // 2b6. GREAT INDIAN FREE POETRY CHALLENGE OFFICIAL KIT → mark Firestore order & lead PAID
+      } else if (orderId.startsWith('gipckit_')) {
+        try {
+          const result = await markGipcKitPaid({
+            orderId,
+            cfOrderId: String(order.cf_order_id || ''),
+            amount: Number(order.order_amount || 0),
+            tags,
+            email: tags.email || payload.data?.customer_details?.customer_email || '',
+            phone: tags.whatsapp || payload.data?.customer_details?.customer_phone || '',
+            source: 'webhook',
+          });
+          console.log(`GIPC Kit webhook ${orderId}: marked=${result.marked}, leadId=${result.leadId}`);
+        } catch (err) {
+          console.error('Failed to mark GIPC Kit paid from webhook', err);
         }
 
       // 2c. PEOPLE'S CHOICE AWARD → Update Firebase Firestore
@@ -390,6 +411,16 @@ export async function POST(request: Request) {
       (paymentStatus === 'FAILED' || paymentStatus === 'USER_DROPPED' || paymentStatus === 'CANCELLED')
     ) {
       await markLoveAtMinusOneFailed({
+        orderId,
+        paymentStatus,
+        reason: String(payment.payment_message || ''),
+        tags,
+      });
+    } else if (
+      orderId.startsWith('gipckit_') &&
+      (paymentStatus === 'FAILED' || paymentStatus === 'USER_DROPPED' || paymentStatus === 'CANCELLED')
+    ) {
+      await markGipcKitFailed({
         orderId,
         paymentStatus,
         reason: String(payment.payment_message || ''),

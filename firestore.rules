@@ -186,5 +186,56 @@ service cloud.firestore {
       allow read, create, update: if true;
       allow delete: if false;
     }
+
+    // ===============================================================
+    // The Great Indian Free Poetry Challenge Official Kit (Cashfree)
+    // ===============================================================
+    //
+    // Assumed Data Model:
+    //
+    // Collection: great_indian_poetry_kit_orders
+    // Document ID: order_id (e.g., gipckit_{bk|nb}_{timestamp}_{random})
+    // Fields:
+    //   - order_id: string (required)
+    //   - cf_order_id: string (optional, set upon Cashfree verification)
+    //   - lead_id: string (required, e.g., gipckit_lead_{phone10})
+    //   - source: string ('great_indian_free_poetry_challenge_kit')
+    //   - package_id: string ('without-book' | 'with-book')
+    //   - package_name: string
+    //   - amount: number (399 | 599)
+    //   - full_name, email, whatsapp, address, city, state, city_state, pincode: string (PII)
+    //   - status: string ('PENDING' | 'PAID' | 'FAILED')
+    //   - verified_via: string (optional, 'verify' | 'webhook')
+    //   - failure_reason: string (optional)
+    //   - created_at, paid_at, updated_at: string (ISO 8601)
+    //
+    // Collection: great_indian_poetry_kit_leads
+    // Document ID: lead_id (e.g., gipckit_lead_{phone10})
+    // Fields:
+    //   - lead_id: string (required)
+    //   - source: string ('great_indian_free_poetry_challenge_kit')
+    //   - full_name, email, whatsapp, address, city, state, city_state, pincode: string (PII)
+    //   - package_id: string ('without-book' | 'with-book')
+    //   - package_name: string
+    //   - amount: number (399 | 599)
+    //   - order_id: string (latest order_id)
+    //   - order_ids: list<string>
+    //   - stage: string ('PAYMENT_INITIATED' | 'PAID' | 'PAYMENT_FAILED')
+    //   - paid_at, updated_at: string (ISO 8601)
+    //   - last_failed_order_id, last_failure_reason: string (optional)
+    //
+    // Access Policy:
+    //   ALL reads and writes happen exclusively server-side via Firebase Admin SDK
+    //   (Next.js API routes: create-order, verify-order, cashfree/webhook).
+    //   Direct client access is completely denied (including any nested subcollections)
+    //   to prevent PII exposure and payment/order tampering.
+    // ===============================================================
+    match /great_indian_poetry_kit_orders/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /great_indian_poetry_kit_leads/{document=**} {
+      allow read, write: if false;
+    }
   }
 }

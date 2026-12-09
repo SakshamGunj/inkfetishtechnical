@@ -57,6 +57,7 @@ export function FloatingContact() {
   if (pathname?.startsWith('/anthology/suno-bharat')) return null;
   if (pathname?.startsWith('/love-at-minus-one')) return null;
   if (pathname?.startsWith('/people-choice-award/certificate')) return null;
+  if (pathname?.startsWith('/great-indian-poetry-challenge/kit')) return null;
 
   return (
     <div

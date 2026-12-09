@@ -38,11 +38,51 @@ interface AuthorFormState {
   customerEmail: string;
   customerPhone: string;
   instagram: string;
+  houseNo: string;
   address: string;
   city: string;
   state: string;
   pincode: string;
 }
+
+const INDIAN_STATES_AND_UTS = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+  'Andaman and Nicobar Islands',
+  'Chandigarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Jammu and Kashmir',
+  'Ladakh',
+  'Lakshadweep',
+  'Puducherry',
+] as const;
 
 const STORAGE_KEY = 'lamo_2027_author_checkout';
 
@@ -63,11 +103,11 @@ const PACKAGE_SUMMARY = {
     name: 'Premium Author Box',
     price: LAMO_PRICES.premium,
     mrp: LAMO_MRP.premium,
-    badge: 'Most Popular · Doorstep Keepsake',
+    badge: 'Physical Kit Delivery',
     perks: [
       'Everything in Standard Edition',
-      'Physical Paperback Book delivered home',
-      'Framed Official Certificate + Medal of Honor',
+      'Physical book delivered to your home 📦',
+      'Laminated Certificate + Medal of Honor',
       'Writer’s Portfolio Kit & Printed Letter',
     ],
   },
@@ -112,6 +152,7 @@ export function CoAuthorCheckoutDrawer({
     customerEmail: '',
     customerPhone: '',
     instagram: '',
+    houseNo: '',
     address: '',
     city: '',
     state: '',
@@ -144,6 +185,7 @@ export function CoAuthorCheckoutDrawer({
             customerEmail: parsed.customerEmail || prev.customerEmail,
             customerPhone: parsed.customerPhone || prev.customerPhone,
             instagram: parsed.instagram || prev.instagram,
+            houseNo: parsed.houseNo || prev.houseNo,
             address: parsed.address || prev.address,
             city: parsed.city || prev.city,
             state: parsed.state || prev.state,
@@ -353,9 +395,15 @@ export function CoAuthorCheckoutDrawer({
 
     if (packageType === 'premium') {
       const pinDigits = form.pincode.replace(/\D/g, '');
-      if (!form.address.trim() || !form.city.trim() || !form.state.trim() || pinDigits.length < 6) {
+      if (
+        !form.houseNo.trim() ||
+        !form.address.trim() ||
+        !form.city.trim() ||
+        !form.state.trim() ||
+        pinDigits.length < 6
+      ) {
         setError(
-          'Please complete your delivery address (street, city, state, and 6-digit PIN code) for your Premium Author Box.'
+          'Please complete your delivery address (house/flat no., full address, city, state, and 6-digit PIN code) for your Premium Author Box.'
         );
         addressRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
@@ -380,6 +428,7 @@ export function CoAuthorCheckoutDrawer({
           customerName: form.customerName.trim(),
           customerEmail: form.customerEmail.trim(),
           customerPhone: form.customerPhone.replace(/\D/g, '').slice(-10),
+          houseNo: packageType === 'premium' ? form.houseNo.trim() : '',
           address: packageType === 'premium' ? form.address.trim() : '',
           city: packageType === 'premium' ? form.city.trim() : '',
           state: packageType === 'premium' ? form.state.trim() : '',
@@ -743,68 +792,82 @@ export function CoAuthorCheckoutDrawer({
                       <button
                         type="button"
                         onClick={() => handleSelectPackage('standard')}
-                        className={`lamo-focus text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                        className={`lamo-focus text-left p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
                           packageType === 'standard'
                             ? 'border-[#181414] bg-[#FAF7F2]'
                             : 'border-[#E7DFD6] bg-white hover:border-[#C7BDB3]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#5D5551]">Standard Author</span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              packageType === 'standard'
-                                ? 'bg-[#181414] border-[#181414] text-white'
-                                : 'border-[#C7BDB3]'
-                            }`}
-                          >
-                            {packageType === 'standard' && <Check className="w-2.5 h-2.5" />}
-                          </span>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[#5D5551]">Standard Author</span>
+                            <span
+                              className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                                packageType === 'standard'
+                                  ? 'bg-[#181414] border-[#181414] text-white'
+                                  : 'border-[#C7BDB3]'
+                              }`}
+                            >
+                              {packageType === 'standard' && <Check className="w-2.5 h-2.5" />}
+                            </span>
+                          </div>
+                          <p className="lamo-serif text-2xl font-bold text-[#181414] mt-1.5">
+                            ₹{LAMO_PRICES.standard}{' '}
+                            <span className="text-xs text-[#8E8580] line-through font-sans font-normal">
+                              ₹{LAMO_MRP.standard.toLocaleString('en-IN')}
+                            </span>
+                          </p>
+                          <ul className="mt-2.5 space-y-1.5 text-[11.5px] leading-snug text-[#463F3C]">
+                            <li>✅ Personal author website (yourname.inkfetish.in)</li>
+                            <li>✅ Digital certificate &amp; appreciation letter + Published in the anthology</li>
+                          </ul>
                         </div>
-                        <p className="lamo-serif text-2xl font-bold text-[#181414] mt-1.5">
-                          ₹{LAMO_PRICES.standard}{' '}
-                          <span className="text-xs text-[#8E8580] line-through font-sans font-normal">
-                            ₹{LAMO_MRP.standard.toLocaleString('en-IN')}
-                          </span>
-                        </p>
-                        <p className="text-xs text-[#5D5551] mt-1.5">
-                          ISBN print + Author site + Digital cert
-                        </p>
                       </button>
 
                       {/* Premium ₹699 */}
                       <button
                         type="button"
                         onClick={() => handleSelectPackage('premium')}
-                        className={`lamo-focus text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                        className={`lamo-focus text-left p-4 rounded-xl border-2 transition-all cursor-pointer flex flex-col justify-between ${
                           packageType === 'premium'
                             ? 'border-[#C41E2B] bg-[#FFF8F8]'
                             : 'border-[#E7DFD6] bg-white hover:border-[#C7BDB3]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[#C41E2B]">
-                            Premium Box · Popular
-                          </span>
-                          <span
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                              packageType === 'premium'
-                                ? 'bg-[#C41E2B] border-[#C41E2B] text-white'
-                                : 'border-[#C7BDB3]'
-                            }`}
-                          >
-                            {packageType === 'premium' && <Check className="w-2.5 h-2.5" />}
-                          </span>
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-semibold text-[#C41E2B]">
+                                Premium Box
+                              </span>
+                              <span className="text-[10px] font-semibold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#C41E2B] text-white">
+                                Physical Kit Delivery
+                              </span>
+                            </div>
+                            <span
+                              className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                                packageType === 'premium'
+                                  ? 'bg-[#C41E2B] border-[#C41E2B] text-white'
+                                  : 'border-[#C7BDB3]'
+                              }`}
+                            >
+                              {packageType === 'premium' && <Check className="w-2.5 h-2.5" />}
+                            </span>
+                          </div>
+                          <p className="lamo-serif text-2xl font-bold text-[#181414] mt-1.5">
+                            ₹{LAMO_PRICES.premium}{' '}
+                            <span className="text-xs text-[#8E8580] line-through font-sans font-normal">
+                              ₹{LAMO_MRP.premium.toLocaleString('en-IN')}
+                            </span>
+                          </p>
+                          <p className="mt-2 text-[11px] font-semibold text-[#C41E2B]">
+                            Everything in Standard +
+                          </p>
+                          <ul className="mt-1 space-y-1.5 text-[11.5px] leading-snug text-[#463F3C]">
+                            <li>✅ Physical book delivered to your home 📦</li>
+                            <li>✅ Laminated Certificate + Medal of Honor</li>
+                          </ul>
                         </div>
-                        <p className="lamo-serif text-2xl font-bold text-[#181414] mt-1.5">
-                          ₹{LAMO_PRICES.premium}{' '}
-                          <span className="text-xs text-[#8E8580] line-through font-sans font-normal">
-                            ₹{LAMO_MRP.premium.toLocaleString('en-IN')}
-                          </span>
-                        </p>
-                        <p className="text-xs text-[#5D5551] mt-1.5">
-                          Physical book + Framed cert + Medal + Kit
-                        </p>
                       </button>
                     </div>
 
@@ -831,16 +894,34 @@ export function CoAuthorCheckoutDrawer({
 
                             <div>
                               <label
+                                htmlFor="lamo-house-no"
+                                className="block text-[11px] font-semibold text-[#463F3C] mb-1"
+                              >
+                                House / Flat / Floor No. <span className="text-[#C41E2B]">*</span>
+                              </label>
+                              <input
+                                id="lamo-house-no"
+                                type="text"
+                                required
+                                placeholder="e.g., Flat 4B, House No. 12, 2nd Floor"
+                                value={form.houseNo}
+                                onChange={(e) => updateField('houseNo', e.target.value)}
+                                className="lamo-focus w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:border-[#C41E2B]"
+                              />
+                            </div>
+
+                            <div>
+                              <label
                                 htmlFor="lamo-address"
                                 className="block text-[11px] font-semibold text-[#463F3C] mb-1"
                               >
-                                Street Address / Flat / Landmark <span className="text-[#C41E2B]">*</span>
+                                Full Address / Street / Landmark <span className="text-[#C41E2B]">*</span>
                               </label>
                               <input
                                 id="lamo-address"
                                 type="text"
                                 required
-                                placeholder="House / Flat no., Building, Street, Area"
+                                placeholder="Building, Street, Locality, Nearby Landmark"
                                 value={form.address}
                                 onChange={(e) => updateField('address', e.target.value)}
                                 className="lamo-focus w-full px-3.5 py-2.5 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:border-[#C41E2B]"
@@ -872,15 +953,22 @@ export function CoAuthorCheckoutDrawer({
                                 >
                                   State <span className="text-[#C41E2B]">*</span>
                                 </label>
-                                <input
+                                <select
                                   id="lamo-state"
-                                  type="text"
                                   required
-                                  placeholder="Delhi"
                                   value={form.state}
                                   onChange={(e) => updateField('state', e.target.value)}
-                                  className="lamo-focus w-full px-3 py-2.5 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] placeholder:text-[#9C928C] text-base sm:text-sm focus:border-[#C41E2B]"
-                                />
+                                  className="lamo-focus w-full px-3 py-2.5 rounded-lg bg-white border border-[#D9D0C7] text-[#181414] text-base sm:text-sm focus:border-[#C41E2B]"
+                                >
+                                  <option value="" disabled>
+                                    Select State
+                                  </option>
+                                  {INDIAN_STATES_AND_UTS.map((st) => (
+                                    <option key={st} value={st}>
+                                      {st}
+                                    </option>
+                                  ))}
+                                </select>
                               </div>
                               <div>
                                 <label

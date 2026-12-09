@@ -47,6 +47,11 @@ const PATHWAY = [
   { num: '04', title: 'Jan 2, 2027 Launch', desc: 'Unveil the book live on Zoom with 200 co-authors worldwide.' },
 ];
 
+const optimizeGalleryImg = (url: string) =>
+  url.includes('/image/upload/') && !url.includes('/f_auto')
+    ? url.replace('/image/upload/', '/image/upload/f_auto,q_auto,w_420/')
+    : url;
+
 const GALLERY_ROW_1 = [
   'https://res.cloudinary.com/dde8ekuuu/image/upload/v1775897600/WhatsApp_Image_2026-04-09_at_2.59.25_PM-compressed_in2led.webp',
   'https://res.cloudinary.com/dde8ekuuu/image/upload/v1796074779/kjz1kupw8bcguf8zyljh_fsybmu.jpg',
@@ -240,6 +245,8 @@ export function LoveAtMinusOneLanding() {
           <img
             src="/images/lamo-painterly-clouds.jpg"
             alt=""
+            fetchPriority="high"
+            decoding="async"
             className="w-full h-full object-cover object-center opacity-95"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#26060A]/55 via-[#3B0810]/25 to-[#1F0508]/75" />
@@ -387,41 +394,57 @@ export function LoveAtMinusOneLanding() {
           </div>
 
           <div className="space-y-2.5 sm:space-y-3">
-            {/* Row 1: Sliding Left */}
-            <div className="w-full overflow-hidden">
-              <div className="flex w-max gap-2 animate-scroll-left motion-reduce:[animation-play-state:paused] sm:gap-3">
-                {[...GALLERY_ROW_1, ...GALLERY_ROW_1].map((url, idx) => (
+            {/* Row 1: Sliding Left (GPU-accelerated, fixed-width cards to prevent mobile layout jumps) */}
+            <div className="lamo-marquee-viewport">
+              <div className="lamo-marquee-left">
+                {[0, 1].map((dup) => (
                   <div
-                    key={`lamo-r1-${idx}`}
-                    className="h-44 shrink-0 overflow-hidden rounded-xl border border-[#EAE2D9] bg-white p-1 shadow-xs sm:h-52 md:h-64"
+                    key={`lamo-r1-group-${dup}`}
+                    aria-hidden={dup === 1 ? true : undefined}
+                    className="flex shrink-0 gap-2.5 pr-2.5 sm:gap-3 sm:pr-3"
                   >
-                    <img
-                      src={url}
-                      alt="Inkfetish published author with printed book"
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-auto rounded-lg object-contain"
-                    />
+                    {GALLERY_ROW_1.map((url, idx) => (
+                      <div
+                        key={`lamo-r1-${dup}-${idx}`}
+                        className="w-32 h-44 sm:w-40 sm:h-52 md:w-48 md:h-64 shrink-0 overflow-hidden rounded-xl border border-[#EAE2D9] bg-white p-1 shadow-xs"
+                      >
+                        <img
+                          src={optimizeGalleryImg(url)}
+                          alt={dup === 0 ? 'Inkfetish published author with printed book' : ''}
+                          loading={dup === 0 && idx < 4 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          className="h-full w-full rounded-lg object-cover object-top"
+                        />
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Row 2: Sliding Right */}
-            <div className="w-full overflow-hidden">
-              <div className="flex w-max gap-2 animate-scroll-right motion-reduce:[animation-play-state:paused] sm:gap-3">
-                {[...GALLERY_ROW_2, ...GALLERY_ROW_2].map((url, idx) => (
+            {/* Row 2: Sliding Right (GPU-accelerated, fixed-width cards to prevent mobile layout jumps) */}
+            <div className="lamo-marquee-viewport">
+              <div className="lamo-marquee-right">
+                {[0, 1].map((dup) => (
                   <div
-                    key={`lamo-r2-${idx}`}
-                    className="h-44 shrink-0 overflow-hidden rounded-xl border border-[#CFE2F4] bg-white p-1 shadow-xs sm:h-52 md:h-64"
+                    key={`lamo-r2-group-${dup}`}
+                    aria-hidden={dup === 1 ? true : undefined}
+                    className="flex shrink-0 gap-2.5 pr-2.5 sm:gap-3 sm:pr-3"
                   >
-                    <img
-                      src={url}
-                      alt="Inkfetish published author with certificate and medal"
-                      loading="lazy"
-                      decoding="async"
-                      className="h-full w-auto rounded-lg object-contain"
-                    />
+                    {GALLERY_ROW_2.map((url, idx) => (
+                      <div
+                        key={`lamo-r2-${dup}-${idx}`}
+                        className="w-32 h-44 sm:w-40 sm:h-52 md:w-48 md:h-64 shrink-0 overflow-hidden rounded-xl border border-[#CFE2F4] bg-white p-1 shadow-xs"
+                      >
+                        <img
+                          src={optimizeGalleryImg(url)}
+                          alt={dup === 0 ? 'Inkfetish published author with certificate and medal' : ''}
+                          loading={dup === 0 && idx < 4 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          className="h-full w-full rounded-lg object-cover object-top"
+                        />
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
@@ -453,7 +476,7 @@ export function LoveAtMinusOneLanding() {
               </span>
 
               <h2 className="lamo-serif text-2xl sm:text-3xl lg:text-[42px] font-normal text-[#181414] leading-[1.18]">
-                If you write about love, we are looking for{' '}
+                If You Wrote Words About Heartbreak, we are looking for{' '}
                 <span className="italic text-[#C41E2B]">200 writers</span> to be part of Love at -1°C.
               </h2>
 

@@ -51,7 +51,9 @@ export async function POST(request: Request) {
     const rawName = String(body.customerName || '').trim();
     const customerEmail = String(body.customerEmail || '').trim().toLowerCase();
     const customerPhoneRaw = String(body.customerPhone || '').replace(/\D/g, '');
-    const address = String(body.address || '').trim();
+    const houseNo = String(body.houseNo || '').trim();
+    const streetAddress = String(body.address || '').trim();
+    const address = [houseNo, streetAddress].filter(Boolean).join(', ');
     const city = String(body.city || '').trim();
     const state = String(body.state || '').trim();
     const pincode = String(body.pincode || '').replace(/\D/g, '').slice(0, 6);
@@ -163,6 +165,7 @@ export async function POST(request: Request) {
           name: rawName,
           email: customerEmail,
           whatsapp: phone10,
+          house_no: packageType === 'premium' ? houseNo : '',
           address: packageType === 'premium' ? address : '',
           city: packageType === 'premium' ? city : '',
           state: packageType === 'premium' ? state : '',
@@ -183,6 +186,7 @@ export async function POST(request: Request) {
               whatsapp: phone10,
               package_type: packageType,
               amount,
+              house_no: packageType === 'premium' ? houseNo : '',
               address: packageType === 'premium' ? address : '',
               city: packageType === 'premium' ? city : '',
               state: packageType === 'premium' ? state : '',

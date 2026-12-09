@@ -1,6 +1,6 @@
 export const LAMO_PRICES = {
-  standard: 1,
-  premium: 2,
+  standard: 499,
+  premium: 699,
 } as const;
 
 export const LAMO_MRP = {

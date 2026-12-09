@@ -93,9 +93,68 @@ html {
   .lamo-orbit-ring,
   .lamo-orbit-bubble,
   .lamo-cta-shine::after,
-  .lamo-cta-shine-light::after {
+  .lamo-cta-shine-light::after,
+  .lamo-marquee-left,
+  .lamo-marquee-right {
     animation: none !important;
   }
+}
+
+/* Silky GPU-accelerated mobile-safe infinite marquee */
+@keyframes lamo-marquee-left {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes lamo-marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lamo-marquee-viewport {
+  overflow: hidden;
+  width: 100%;
+  contain: layout paint;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 4%,
+    #000 96%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 4%,
+    #000 96%,
+    transparent 100%
+  );
+}
+
+.lamo-marquee-left,
+.lamo-marquee-right {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+}
+
+.lamo-marquee-left {
+  animation: lamo-marquee-left 42s linear infinite;
+}
+
+.lamo-marquee-right {
+  animation: lamo-marquee-right 42s linear infinite;
 }
 
 /* Continuous luxury diagonal sheen sweep on CTA buttons */

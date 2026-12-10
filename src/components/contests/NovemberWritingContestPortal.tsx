@@ -1877,13 +1877,13 @@ export default function NovemberWritingContestPortal() {
               },
               {
                 label: 'Submission Deadline',
-                value: '30 November 2026 (11:59 PM IST)',
+                value: '11th December 2026 (11:59 PM IST)',
                 badge: 'Entries Open',
                 highlight: true,
               },
               {
                 label: 'Result Declaration',
-                value: '10 December 2026 (Via Official WhatsApp & Email)',
+                value: '13 December 2026 (Via Official WhatsApp & Email)',
                 highlight: true,
               },
             ].map((row, idx) => (
@@ -2142,7 +2142,7 @@ export default function NovemberWritingContestPortal() {
               </p>
               <ul className="space-y-1 text-[#FFF7E6]/85 font-medium">
                 <li>• Theme: Open Subject (Poetry, Story, Essay &amp; Micro-Fiction)</li>
-                <li>• Deadline: 30 November 2026 · Results: 10 December 2026</li>
+                <li>• Deadline: 11th December 2026 · Results: 13 December 2026</li>
                 <li>• 100% Author Copyright Retained by the Writer</li>
                 <li>• Guaranteed Certificate &amp; Appreciation Letter for All</li>
               </ul>

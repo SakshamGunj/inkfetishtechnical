@@ -368,7 +368,7 @@ export function LoveAtMinusOneLanding() {
 
         {/* Quiet Bottom Hero Metadata Strip */}
         <div className="relative z-20 w-full max-w-6xl mx-auto px-4 sm:px-8 pb-6 sm:pb-7 flex flex-wrap items-center justify-center sm:justify-between gap-2 text-[9px] sm:text-[10px] lamo-mono uppercase tracking-[0.16em] sm:tracking-[0.2em] text-white/75 text-center sm:text-left">
-          <span>134+ / 200 Joined · 66 Spots Remaining · Official ISBN</span>
+          <span>142+ / 200 Joined · 58 Spots Remaining · Official ISBN</span>
           <a href="#about" className="lamo-focus hover:text-white transition-colors hidden sm:inline">
             Scroll to Explore ↓
           </a>
@@ -524,10 +524,10 @@ export function LoveAtMinusOneLanding() {
                 </p>
                 <div className="flex flex-wrap items-center gap-2.5 pt-0.5 text-xs font-semibold">
                   <span className="px-3 py-1 rounded-full bg-white border border-[#CFE2F4] text-[#24527A]">
-                    134+ spots already filled
+                    142+ spots already filled
                   </span>
                   <span className="px-3 py-1 rounded-full bg-[#C41E2B] text-white">
-                    Only 66 spots remaining
+                    Only 58 spots remaining
                   </span>
                 </div>
               </div>
@@ -1119,7 +1119,7 @@ export function LoveAtMinusOneLanding() {
                   Ready to see your name in print?
                 </h2>
                 <p className="text-sm text-[#495B6B]">
-                  66 co-author spots remaining · Launching January 2nd, 2027.
+                  58 co-author spots remaining · Launching January 2nd, 2027.
                 </p>
               </div>
               <div className="md:col-span-5 bg-[#B81C28] p-7 sm:p-10 lg:p-12 flex flex-col justify-center items-start md:items-center gap-3.5 text-white">
@@ -1257,7 +1257,7 @@ export function LoveAtMinusOneLanding() {
           <p className="text-[10px] text-[#C41E2B] font-medium truncate mt-0.5">
             {paidState
               ? 'Payment verified · Ready to submit'
-              : '66 spots left'}
+              : '58 spots left'}
           </p>
         </div>
         <button

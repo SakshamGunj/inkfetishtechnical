@@ -58,6 +58,9 @@ export function FloatingContact() {
   if (pathname?.startsWith('/love-at-minus-one')) return null;
   if (pathname?.startsWith('/people-choice-award/certificate')) return null;
   if (pathname?.startsWith('/great-indian-poetry-challenge/kit')) return null;
+  if (pathname?.startsWith('/global-literature-summit')) return null;
+  if (pathname?.startsWith('/the-human-archive')) return null;
+  if (pathname?.startsWith('/anthology/the-human-archive')) return null;
 
   return (
     <div

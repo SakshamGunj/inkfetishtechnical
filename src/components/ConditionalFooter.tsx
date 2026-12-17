@@ -32,7 +32,10 @@ export function ConditionalFooter() {
     pathname.startsWith('/indian-writers-championship') ||
     pathname.startsWith('/autumn-poetry-hunt') ||
     pathname.startsWith('/great-indian-poetry-challenge') ||
-    pathname.startsWith('/free-poetry-challenge')
+    pathname.startsWith('/free-poetry-challenge') ||
+    pathname.startsWith('/global-literature-summit') ||
+    pathname.startsWith('/the-human-archive') ||
+    pathname.startsWith('/anthology/the-human-archive')
   ) {
     return null;
   }

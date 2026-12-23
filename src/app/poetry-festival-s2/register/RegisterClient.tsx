@@ -66,21 +66,46 @@ export default function PoetryFestivalRegisterClient() {
     if (step === 2 && isStep2Valid) setStep(3);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!agreed) return;
+    if (!agreed || submitting) return;
     setSubmitting(true);
-    
-    // Log form data for now
-    console.log('Registration submitted:', formData);
-    
-    // Show success message
-    setTimeout(() => {
-      alert('✅ Registration received! We will contact you shortly with next steps.');
+
+    try {
+      const res = await fetch('/api/poetry-festival-s2/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorName: formData.name,
+          email: formData.email,
+          whatsappNumber: formData.phone,
+          city: formData.city,
+          state: formData.state,
+          address: formData.address,
+          category: formData.category,
+          hearAbout: formData.hearAbout,
+          firstTime: formData.firstTime,
+          source: 'poetry_festival_s2_register',
+        }),
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        throw new Error(result?.error || 'Failed to save registration.');
+      }
+
+      localStorage.setItem('inkfetish_s2_author', JSON.stringify({
+        name: formData.name,
+        email: formData.email,
+        whatsapp: formData.phone,
+      }));
+
+      window.location.href = '/poetry-festival-s3/submit';
+    } catch (err: any) {
+      console.error('Firebase registration error:', err);
+      alert('Error: ' + (err.message || 'Something went wrong. Please try again.'));
       setSubmitting(false);
-      // Optionally redirect to confirmation page
-      window.location.href = '/poetry-festival-s2';
-    }, 1500);
+    }
   };
 
   return (
@@ -474,7 +499,7 @@ export default function PoetryFestivalRegisterClient() {
                       ) : (
                         <>
                           <Lock className="w-4 h-4" />
-                          Complete Registration — ₹299
+                          Complete Registration — ₹399
                           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                         </>
                       )}
@@ -579,7 +604,7 @@ export default function PoetryFestivalRegisterClient() {
                     <div className="flex justify-between items-end">
                       <span className="text-xs text-[#fdfbf7] uppercase tracking-widest font-black">You Pay Today</span>
                       <div className="text-right">
-                        <span className="text-4xl font-serif font-black text-gold">₹299</span>
+                        <span className="text-4xl font-serif font-black text-gold">₹399</span>
                       </div>
                     </div>
                     <p className="text-[10px] text-[#444] font-light">One-time entry fee. No hidden charges. No recurring payments.</p>

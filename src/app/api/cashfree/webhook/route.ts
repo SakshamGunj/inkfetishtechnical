@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import crypto from 'crypto';
+import { doc, setDoc } from 'firebase/firestore';
+import { db as clientDb } from '@/lib/firebase';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { markSeptemberContestPaid } from '@/lib/septemberContestPayment';
 import { markNovemberContestPaid } from '@/lib/novemberContestPayment';
@@ -414,13 +416,12 @@ export async function POST(request: Request) {
           }
         }
 
-      // 2d. ORIGINAL POETRY FESTIVAL ORDERS → Update Supabase
+      // 2d. ORIGINAL POETRY FESTIVAL ORDERS → Update Firebase
       } else {
-        const { error } = await supabase
-          .from('poetry_festival_s2_payments')
-          .upsert({
+        try {
+          await setDoc(doc(clientDb, 'poetry_festival_s2_payments', orderId), {
             order_id: orderId,
-            cf_order_id: order.cf_order_id,
+            cf_order_id: order.cf_order_id || '',
             email: tags.email || '',
             name: tags.name || '',
             whatsapp: tags.whatsapp || '',
@@ -428,10 +429,9 @@ export async function POST(request: Request) {
             amount: order.order_amount,
             status: 'PAID',
             updated_at: new Date().toISOString(),
-          }, { onConflict: 'order_id' });
-
-        if (error) {
-          console.error('Webhook Supabase DB Error:', error.message);
+          }, { merge: true });
+        } catch (firebaseErr: any) {
+          console.error('Webhook Firebase DB Error (pfs2):', firebaseErr?.message || firebaseErr);
           return NextResponse.json({ error: 'Database update failed' }, { status: 500 });
         }
       }
@@ -465,6 +465,27 @@ export async function POST(request: Request) {
         reason: String(payment.payment_message || ''),
         tags,
       });
+    } else if (
+      (orderId.startsWith('pfs3_') || orderId.startsWith('pfs2_')) &&
+      (paymentStatus === 'FAILED' || paymentStatus === 'USER_DROPPED' || paymentStatus === 'CANCELLED')
+    ) {
+      try {
+        await setDoc(doc(clientDb, 'poetry_festival_s2_payments', orderId), {
+          order_id: orderId,
+          cf_order_id: order.cf_order_id || '',
+          email: tags.email || '',
+          name: tags.name || '',
+          whatsapp: tags.whatsapp || '',
+          plan: tags.plan || 'single',
+          amount: order.order_amount,
+          source: tags.source || (orderId.startsWith('pfs3_') ? 'poetry_festival_s3' : 'poetry_festival_s2'),
+          status: paymentStatus,
+          failure_reason: String(payment.payment_message || ''),
+          updated_at: new Date().toISOString(),
+        }, { merge: true });
+      } catch (firebaseErr: any) {
+        console.error('Webhook Firebase DB Error (pfs failed/dropped):', firebaseErr?.message || firebaseErr);
+      }
     }
 
     return NextResponse.json({ received: true }, { status: 200 });

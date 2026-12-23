@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { doc, setDoc } from 'firebase/firestore';
+import { db as clientDb } from '@/lib/firebase';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 // Force Node.js runtime (not Edge) — needed for full fetch + crypto support on Vercel
@@ -39,8 +41,12 @@ function getBaseUrl(request?: Request): string {
 
 export async function POST(request: Request) {
   try {
-    const { amount, customerName, customerEmail, customerPhone, plan, address, city, state, pincode, source = 'poetry_festival_s2', providedOrderId } = await request.json();
+    const { amount, customerName, customerEmail, customerPhone, plan, address, city, state, pincode, source = 'poetry_festival_s3', providedOrderId } = await request.json();
     let finalAmount = amount;
+    // Enforce server-side pricing for Poetry Festival S2/S3 (₹399 single / ₹449 double)
+    if (source === 'poetry_festival_s2' || source === 'poetry_festival_s3') {
+      finalAmount = plan === 'double' ? 449 : 399;
+    }
 
     const appId = process.env.CASHFREE_APP_ID;
     const secretKey = process.env.CASHFREE_SECRET_KEY;
@@ -57,8 +63,8 @@ export async function POST(request: Request) {
     const randomPart = Math.random().toString(36).slice(2, 7);
     
     // Determine order prefix and return URL based on source
-    let orderIdPrefix = 'pfs2_';
-    let returnUrlPath = 'poetry-festival-s2/submit';
+    let orderIdPrefix = source === 'poetry_festival_s2' ? 'pfs2_' : 'pfs3_';
+    let returnUrlPath = 'poetry-festival-s3/submit';
     
     if (source === 'bharat_writes') {
       orderIdPrefix = 'bw_';
@@ -122,6 +128,26 @@ export async function POST(request: Request) {
         },
       }),
     });
+
+    // Save PENDING order to Firebase for Poetry Festival S2/S3 using client SDK
+    if (source === 'poetry_festival_s2' || source === 'poetry_festival_s3') {
+      try {
+        await setDoc(doc(clientDb, 'poetry_festival_s2_payments', orderId), {
+          order_id: orderId,
+          email: customerEmail || '',
+          name: customerName || '',
+          whatsapp: customerPhone || '',
+          plan: plan === 'double' ? 'double' : 'single',
+          amount: finalAmount,
+          source,
+          status: 'PENDING',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }, { merge: true });
+      } catch (err) {
+        console.error('Failed to save PENDING poetry_festival order to Firebase', err);
+      }
+    }
 
     // Save PENDING order to Firebase before returning to client
     const db = getAdminDb();

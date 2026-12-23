@@ -1,15 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { doc, setDoc } from 'firebase/firestore';
+import { db as clientDb } from '@/lib/firebase';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 // Force Node.js runtime — consistent with create-order
 export const runtime = 'nodejs';
-
-// Use service-role key for server-side writes if available, else fall back to anon key
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_VITE_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_VITE_SUPABASE_ANON_KEY!
-);
 
 function getCashfreeBaseUrl(appId: string): string {
   if (process.env.CASHFREE_ENV === 'production') return 'https://api.cashfree.com';
@@ -80,28 +75,36 @@ export async function GET(request: Request) {
           console.error('Firebase error updating paid people_choice order:', err);
         }
       } else if (!orderId.startsWith('bw_') && !orderId.startsWith('bwkit_') && !orderId.startsWith('iwl2_') && !orderId.startsWith('dkbook_')) {
-        // Original Poetry Festival logic: Save to Supabase
-        const { error: dbError } = await supabase
-          .from('poetry_festival_s2_payments')
-          .upsert(
-            {
-              order_id: orderId,
-              cf_order_id: data.cf_order_id || '',
-              email: tags.email || '',
-              name: tags.name || '',
-              whatsapp: tags.whatsapp || '',
-              plan: tags.plan || 'single',
-              amount: data.order_amount,
-              status: 'PAID',
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'order_id' }
-          );
-
-        if (dbError) {
-          // Log but don't fail — payment verification is more important than DB write
-          console.error('Supabase upsert error:', dbError.message);
+        // Poetry Festival S2: Save payment record to Firebase
+        try {
+          await setDoc(doc(clientDb, 'poetry_festival_s2_payments', orderId), {
+            order_id: orderId,
+            cf_order_id: data.cf_order_id || '',
+            email: tags.email || '',
+            name: tags.name || '',
+            whatsapp: tags.whatsapp || '',
+            plan: tags.plan || 'single',
+            amount: data.order_amount,
+            source: tags.source || (orderId.startsWith('pfs3_') ? 'poetry_festival_s3' : 'poetry_festival_s2'),
+            status: 'PAID',
+            updated_at: new Date().toISOString(),
+          }, { merge: true });
+        } catch (err) {
+          console.error('Firebase error saving poetry_festival_s2_payments:', err);
         }
+      }
+    } else if (
+      (orderStatus === 'EXPIRED' || orderStatus === 'TERMINATED') &&
+      (orderId.startsWith('pfs3_') || orderId.startsWith('pfs2_'))
+    ) {
+      try {
+        await setDoc(doc(clientDb, 'poetry_festival_s2_payments', orderId), {
+          order_id: orderId,
+          status: orderStatus,
+          updated_at: new Date().toISOString(),
+        }, { merge: true });
+      } catch (err) {
+        console.error('Firebase error updating non-paid poetry_festival_s2_payments:', err);
       }
     }
 

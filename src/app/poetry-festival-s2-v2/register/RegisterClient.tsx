@@ -11,7 +11,6 @@ import {
   Zap, TrendingUp, Award, Users, Clock, DollarSign,
   BookMarked, Smile, ArrowLeft, Loader2
 } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 
 // ── Session timer ─────────────────────────────────────────────────────────────
 function useSessionTimer(initialSeconds: number) {
@@ -73,10 +72,11 @@ export default function PoetryFestivalRegisterClient() {
     setSubmitting(true);
     
     try {
-      // 1. Capture lead in Supabase
-      const { error } = await supabase
-        .from('poetry_festival_s2_registrations')
-        .insert([{
+      // 1. Capture lead in Firebase
+      const res = await fetch('/api/poetry-festival-s2/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           authorName: formData.name,
           email: formData.email,
           whatsappNumber: formData.phone,
@@ -85,10 +85,13 @@ export default function PoetryFestivalRegisterClient() {
           address: formData.address,
           category: formData.category,
           hearAbout: formData.hearAbout,
-          firstTime: formData.firstTime
-        }]);
+          firstTime: formData.firstTime,
+          source: 'poetry_festival_s2_v2_register',
+        }),
+      });
 
-      if (error) throw error;
+      const result = await res.json();
+      if (!res.ok) throw new Error(result?.error || 'Failed to save registration.');
 
       // 2. Persist author info for the submission studio
       localStorage.setItem('inkfetish_s2_author', JSON.stringify({

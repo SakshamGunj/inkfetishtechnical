@@ -127,7 +127,7 @@ export default function RegistrationSuccessPage() {
                   </div>
                   <div className="flex justify-between">
                     <span>Entry Fee Paid:</span>
-                    <span className="text-gold font-bold">₹299</span>
+                    <span className="text-gold font-bold">₹399</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Registration Date:</span>

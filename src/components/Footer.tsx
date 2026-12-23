@@ -20,7 +20,7 @@ const Footer = () => {
 
   // Hide global footer on festival app pages (register, submit, read)
   // Keep it on landing page (/poetry-festival-s2)
-  if (pathname?.startsWith('/poetry-festival-s2/')) return null;
+  if (pathname?.startsWith('/poetry-festival-s2/') || pathname?.startsWith('/poetry-festival-s3/')) return null;
 
   const footerLinks = {
     platform: [

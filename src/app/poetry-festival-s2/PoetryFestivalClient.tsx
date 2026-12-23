@@ -997,7 +997,7 @@ export default function PoetryFestivalClient() {
               <div className="flex items-center justify-between mb-6 p-4 bg-[#050505] border border-white/5 rounded-sm">
                 <div className="text-left">
                   <div className="text-[9px] uppercase tracking-widest text-[#444] font-bold mb-1">Entry Fee</div>
-                  <div className="text-2xl font-black font-serif text-[#fdfbf7]">₹299</div>
+                  <div className="text-2xl font-black font-serif text-[#fdfbf7]">₹399</div>
                 </div>
                 <div className="text-right">
                   <div className="text-[9px] uppercase tracking-widest text-[#444] font-bold mb-1">Seats Left</div>

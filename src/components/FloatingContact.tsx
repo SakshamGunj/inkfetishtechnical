@@ -52,15 +52,13 @@ export function FloatingContact() {
   }, [pathname]);
 
   // Hide on immersive submission/app routes
-  if (pathname?.startsWith('/poetry-festival-s2/')) return null;
+  if (pathname?.startsWith('/poetry-festival-s2/') || pathname?.startsWith('/poetry-festival-s3/')) return null;
   if (pathname?.startsWith('/anthology/honey-and-hurt')) return null;
   if (pathname?.startsWith('/anthology/suno-bharat')) return null;
   if (pathname?.startsWith('/love-at-minus-one')) return null;
   if (pathname?.startsWith('/people-choice-award/certificate')) return null;
   if (pathname?.startsWith('/great-indian-poetry-challenge/kit')) return null;
   if (pathname?.startsWith('/global-literature-summit')) return null;
-  if (pathname?.startsWith('/the-human-archive')) return null;
-  if (pathname?.startsWith('/anthology/the-human-archive')) return null;
 
   return (
     <div

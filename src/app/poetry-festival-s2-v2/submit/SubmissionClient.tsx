@@ -7,7 +7,6 @@ import { Feather, ArrowLeft, ArrowRight, Send, Sparkles, User, Mail, Phone, Load
 import confetti from 'canvas-confetti';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { supabase } from '@/lib/supabase';
 import { useEditor, EditorContent, Extension } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -492,9 +491,10 @@ editor1.off('update', triggerUpdate);
         <div class="poetry-page-2">${editor2?.getHTML()}</div>
       `;
 
-      const { data, error } = await supabase
-        .from('poetry_festival_s2_submissions')
-        .insert([{
+      const res = await fetch('/api/poetry-festival-s2/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           authorName: name,
           title: title,
           email,
@@ -504,11 +504,15 @@ editor1.off('update', triggerUpdate);
           status: 'pending',
           order_id: poemSession?.orderId || null,
           poem_number: plan === 'double' ? activePoemSlot : 1,
-        }])
-        .select()
-        .single();
+          source: 'poetry_festival_s2_v2',
+        }),
+      });
 
-      if (error) throw error;
+      const result = await res.json();
+      if (!res.ok || !result?.data) {
+        throw new Error(result?.error || 'Failed to save submission');
+      }
+      const data = result.data;
 
       const submissionInfo = { id: data.id, title: title, wordCount: wordCount };
 
@@ -620,17 +624,21 @@ editor1.off('update', triggerUpdate);
     setIsRegistering(true);
     
     try {
-      const { error } = await supabase
-        .from('poetry_festival_s2_registrations')
-        .insert([{
+      const res = await fetch('/api/poetry-festival-s2/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           authorName: name,
           whatsappNumber: whatsapp,
-          email: email
-        }]);
-        
-      if (error) {
-        console.error("Supabase insert error:", error);
-        showToast(`Registration Error: ${error.message}`, 'error');
+          email: email,
+          source: 'poetry_festival_s2_v2',
+        }),
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        console.error("Firebase registration error:", result?.error);
+        showToast(`Registration Error: ${result?.error || 'Server error'}`, 'error');
         setIsRegistering(false);
         return;
       }

@@ -5,7 +5,6 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Feather, Loader2, Sparkles } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 
 export default function ReadPoetryPage() {
   const { id } = useParams();
@@ -15,14 +14,10 @@ export default function ReadPoetryPage() {
   useEffect(() => {
     const fetchPoetry = async () => {
       try {
-        const { data, error } = await supabase
-          .from('poetry_festival_s2_submissions')
-          .select('*')
-          .eq('id', id)
-          .single();
-        
-        if (error) throw error;
-        setPoetry(data);
+        const res = await fetch(`/api/poetry-festival-s2/submit?id=${encodeURIComponent(String(id))}`);
+        const result = await res.json();
+        if (!res.ok || !result?.data) throw new Error(result?.error || 'Poem not found');
+        setPoetry(result.data);
       } catch (err) {
         console.error('Error fetching poetry:', err);
       } finally {

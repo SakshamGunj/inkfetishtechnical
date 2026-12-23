@@ -7,7 +7,6 @@ import { Feather, ArrowLeft, ArrowRight, Send, Sparkles, User, Mail, Phone, Load
 import confetti from 'canvas-confetti';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
-import { supabase } from '@/lib/supabase';
 import { useEditor, EditorContent, Extension } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -112,7 +111,7 @@ export default function PoetrySubmissionClient() {
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('idle');
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
   const [poemSession, setPoemSession] = useState<PoemSession | null>(null);
-  // For ₹399 double plan: which poem is user currently writing
+  // For ₹449 double plan: which poem is user currently writing
   const [activePoemSlot, setActivePoemSlot] = useState<1 | 2>(1);
   // Editor mode: 'dashboard' = choosing which poem to write, 'writing' = in editor
   const [editorMode, setEditorMode] = useState<'dashboard' | 'writing'>('writing');
@@ -151,6 +150,49 @@ export default function PoetrySubmissionClient() {
   // they come back and we re-verify from the server before granting access.
   useEffect(() => {
     const checkExistingSession = async () => {
+      // 0. Check URL return params (?order_id=pfs2_...&plan=...) from Cashfree redirect
+      const urlParams = new URLSearchParams(window.location.search);
+      const returnedOrderId = urlParams.get('order_id');
+      const returnedPlan = urlParams.get('plan') === 'double' ? 'double' : 'single';
+
+      if (returnedOrderId) {
+        try {
+          const verifyRes = await fetch(`/api/cashfree/verify-order?order_id=${encodeURIComponent(returnedOrderId)}`);
+          const verifyData = await verifyRes.json();
+          if (verifyData.order_status === 'PAID') {
+            const tags = verifyData.order_tags || {};
+            const savedAuthorRaw = localStorage.getItem('inkfetish_s2_author');
+            const savedAuthor = savedAuthorRaw ? JSON.parse(savedAuthorRaw) : {};
+            const resolvedPlan: 'single' | 'double' = tags.plan === 'double' || returnedPlan === 'double' ? 'double' : 'single';
+            const restoredSession: PoemSession = {
+              orderId: returnedOrderId,
+              plan: resolvedPlan,
+              paymentStatus: 'PAID',
+              name: tags.name || savedAuthor.name || '',
+              email: tags.email || savedAuthor.email || '',
+              whatsapp: tags.whatsapp || savedAuthor.whatsapp || '',
+              amount: Number(verifyData.order_amount) || (resolvedPlan === 'double' ? 449 : 399),
+            };
+            localStorage.setItem('pfs2_payment_session', JSON.stringify(restoredSession));
+            setPoemSession(restoredSession);
+            setName(restoredSession.name);
+            setEmail(restoredSession.email);
+            setWhatsapp(restoredSession.whatsapp);
+            setPlan(resolvedPlan);
+            setPaymentStatus('paid');
+            setIsOnboarded(true);
+            if (resolvedPlan === 'double') {
+              setEditorMode('dashboard');
+            }
+            window.history.replaceState({}, '', window.location.pathname);
+            setCheckingStorage(false);
+            return;
+          }
+        } catch (e) {
+          console.error('URL order verification error:', e);
+        }
+      }
+
       const savedSession = localStorage.getItem('pfs2_payment_session');
       if (savedSession) {
         try {
@@ -217,7 +259,7 @@ export default function PoetrySubmissionClient() {
       return;
     }
 
-    const amount = planType === 'single' ? 299 : 399;
+    const amount = planType === 'single' ? 399 : 449;
     setPaymentStatus('creating');
     setIsRegistering(true);
 
@@ -590,9 +632,10 @@ editor1.off('update', triggerUpdate);
         <div class="poetry-page-2">${editor2?.getHTML()}</div>
       `;
 
-      const { data, error } = await supabase
-        .from('poetry_festival_s2_submissions')
-        .insert([{
+      const res = await fetch('/api/poetry-festival-s2/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           authorName: name,
           title: title,
           email,
@@ -602,11 +645,15 @@ editor1.off('update', triggerUpdate);
           status: 'pending',
           order_id: poemSession?.orderId || null,
           poem_number: plan === 'double' ? activePoemSlot : 1,
-        }])
-        .select()
-        .single();
+          source: 'poetry_festival_s2',
+        }),
+      });
 
-      if (error) throw error;
+      const result = await res.json();
+      if (!res.ok || !result?.data) {
+        throw new Error(result?.error || 'Failed to save submission');
+      }
+      const data = result.data;
 
       const submissionInfo = { id: data.id, title: title, wordCount: wordCount };
 
@@ -718,17 +765,21 @@ editor1.off('update', triggerUpdate);
     setIsRegistering(true);
     
     try {
-      const { error } = await supabase
-        .from('poetry_festival_s2_registrations')
-        .insert([{
+      const res = await fetch('/api/poetry-festival-s2/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
           authorName: name,
           whatsappNumber: whatsapp,
-          email: email
-        }]);
-        
-      if (error) {
-        console.error("Supabase insert error:", error);
-        showToast(`Registration Error: ${error.message}`, 'error');
+          email: email,
+          source: 'poetry_festival_s2',
+        }),
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        console.error("Firebase registration error:", result?.error);
+        showToast(`Registration Error: ${result?.error || 'Server error'}`, 'error');
         setIsRegistering(false);
         return;
       }
@@ -858,7 +909,7 @@ editor1.off('update', triggerUpdate);
         {/* ── PLAN CARDS ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 w-full max-w-4xl mx-auto items-stretch">
 
-          {/* ── ₹299 SINGLE ENTRY ── */}
+          {/* ── ₹399 SINGLE ENTRY ── */}
           <motion.div
             initial={{ opacity: 0, x: -15 }}
             animate={{ opacity: 1, x: 0 }}
@@ -869,7 +920,7 @@ editor1.off('update', triggerUpdate);
               <span className="text-[8px] uppercase tracking-[0.3em] font-black text-white/30 block mb-4">Path I — Single</span>
 
               <div className="flex items-baseline gap-2 mb-4">
-                <span className="text-4xl md:text-6xl font-black text-white tracking-tighter">₹299</span>
+                <span className="text-4xl md:text-6xl font-black text-white tracking-tighter">₹399</span>
                 <span className="text-white/20 text-[10px] font-bold uppercase tracking-widest">/ Entry</span>
               </div>
 
@@ -897,7 +948,7 @@ editor1.off('update', triggerUpdate);
             </div>
           </motion.div>
 
-          {/* ── ₹399 DOUBLE ENTRY ── */}
+          {/* ── ₹449 DOUBLE ENTRY ── */}
           <motion.div
             initial={{ opacity: 0, x: 15 }}
             animate={{ opacity: 1, x: 0 }}
@@ -915,9 +966,9 @@ editor1.off('update', triggerUpdate);
               <span className="text-[8px] uppercase tracking-[0.3em] font-black text-gold/60 block mb-4">Path II — Double</span>
 
               <div className="flex items-baseline gap-2 mb-4">
-                <span className="text-4xl md:text-6xl font-black text-white tracking-tighter">₹399</span>
+                <span className="text-4xl md:text-6xl font-black text-white tracking-tighter">₹449</span>
                 <div className="flex flex-col">
-                  <span className="text-gold/40 text-[10px] line-through font-bold">₹598</span>
+                  <span className="text-gold/40 text-[10px] line-through font-bold">₹798</span>
                   <span className="text-gold/80 text-[8px] font-black uppercase tracking-widest">Best Value</span>
                 </div>
               </div>
@@ -985,7 +1036,7 @@ editor1.off('update', triggerUpdate);
     </div>
   );
 
-  // ── DOUBLE PLAN DASHBOARD (₹399) ──
+  // ── DOUBLE PLAN DASHBOARD (₹449) ──
   // Shown between poem 1 and poem 2 submissions
   const DoublePlanDashboard = () => (
     <div className="fixed inset-0 z-[110] bg-[#0a0a0a] flex items-center justify-center p-6">
@@ -998,7 +1049,7 @@ editor1.off('update', triggerUpdate);
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 bg-gold/10 border border-gold/20 px-4 py-1.5 rounded-full mb-6">
             <Sparkles className="w-3.5 h-3.5 text-gold" />
-            <span className="text-gold text-[10px] uppercase tracking-[0.3em] font-black">Double Entry — ₹399 Plan</span>
+            <span className="text-gold text-[10px] uppercase tracking-[0.3em] font-black">Double Entry — ₹449 Plan</span>
           </div>
           <h2 className="text-4xl md:text-5xl font-serif font-bold text-white mb-3">Your Submissions</h2>
           <p className="text-white/40 text-sm max-w-md mx-auto">

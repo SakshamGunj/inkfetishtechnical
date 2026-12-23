@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     siteName: 'Inkfetish',
     images: [
       {
-        url: 'https://www.inkfetish.in/images/link_preview_card_v2.jpg',
+        url: 'https://res.cloudinary.com/dde8ekuuu/image/upload/v1798039485/Poetry_Festival_Season_3_Submissions_Open_1_efpdi4.png',
         width: 1200,
         height: 630,
         alt: 'Poetry Festival Season 3 — Inkfetish Publication',
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
     title: 'Poetry Festival — Season 3 | Submit Your Poetry | Inkfetish',
     description:
       'Submit your poetry for Poetry Festival Season 3 by Inkfetish Publication. Enter India\'s premier poetry festival and get published in the official anthology.',
-    images: ['https://www.inkfetish.in/images/link_preview_card_v2.jpg'],
+    images: ['https://res.cloudinary.com/dde8ekuuu/image/upload/v1798039485/Poetry_Festival_Season_3_Submissions_Open_1_efpdi4.png'],
     creator: '@inkfetish',
   },
 };

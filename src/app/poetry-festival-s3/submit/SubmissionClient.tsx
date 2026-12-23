@@ -891,7 +891,7 @@ editor1.off('update', triggerUpdate);
         <motion.div 
           initial={{ opacity: 0 }} 
           animate={{ opacity: 1 }} 
-          className="mb-6 md:mb-10"
+          className="mb-4 md:mb-10"
         >
           <div className="flex items-center gap-2.5 bg-white/[0.02] backdrop-blur-xl border border-white/10 px-4 py-1.5 rounded-full">
             <img
@@ -904,12 +904,12 @@ editor1.off('update', triggerUpdate);
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="text-center mb-8 md:mb-12"
+          transition={{ duration: 0.35 }}
+          className="text-center mb-6 md:mb-12"
         >
-          <h1 className="text-4xl md:text-7xl font-serif font-black text-white tracking-tighter leading-[1] md:leading-[0.8] mb-6">
+          <h1 className="text-3xl md:text-7xl font-serif font-black text-white tracking-tighter leading-[1] md:leading-[0.8] mb-4 md:mb-6">
             Choose Your <br className="hidden md:block" /> <span className="italic text-gold drop-shadow-[0_0_25px_rgba(234,161,52,0.25)]">Entry Option.</span>
           </h1>
 
@@ -923,10 +923,10 @@ editor1.off('update', triggerUpdate);
 
           {/* ── ₹399 SINGLE ENTRY ── */}
           <motion.div
-            initial={{ opacity: 0, x: -15 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-            className="group relative bg-[#0d0d0d] border border-white/10 rounded-3xl overflow-hidden flex flex-col hover:border-white/20 transition-all duration-300 shadow-2xl"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0.05 }}
+            className="order-2 md:order-1 group relative bg-[#0d0d0d] border border-white/10 rounded-3xl overflow-hidden flex flex-col hover:border-white/20 transition-all duration-300 shadow-2xl"
           >
             <div className="p-6 md:p-8 flex flex-col flex-1">
               <span className="text-[8px] uppercase tracking-[0.3em] font-black text-white/30 block mb-4">Path I — Single</span>
@@ -962,10 +962,10 @@ editor1.off('update', triggerUpdate);
 
           {/* ── ₹449 DOUBLE ENTRY ── */}
           <motion.div
-            initial={{ opacity: 0, x: 15 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-            className="group relative bg-[#0d0d0d] border-2 border-gold/30 rounded-3xl overflow-hidden flex flex-col shadow-[0_25px_60px_rgba(234,161,52,0.1)] hover:scale-[1.01] transition-all duration-300"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3, delay: 0 }}
+            className="order-1 md:order-2 group relative bg-[#0d0d0d] border-2 border-gold/30 rounded-3xl overflow-hidden flex flex-col shadow-[0_25px_60px_rgba(234,161,52,0.1)] hover:scale-[1.01] transition-all duration-300"
           >
             {/* Badges */}
             <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">

@@ -3,6 +3,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import {
+  readGlobalSummitDraftReg,
+  readGlobalSummitSubmission,
+  readRememberedGlobalSummitOrderIds,
+  saveGlobalSummitDraftReg,
+  verifyGlobalSummitPaymentStatus,
+} from '@/lib/globalSummitVerifyClient';
 
 /* ──────────────────────────────────────────────────────────────────────────
    Data — Global Literature Summit Awards 2026
@@ -402,6 +409,7 @@ export default function GlobalLiteratureSummitClient() {
   const router = useRouter();
   const winnersSectionRef = useRef<HTMLDivElement | null>(null);
   const [showMobileBar, setShowMobileBar] = useState(false);
+  const [journeyState, setJourneyState] = useState<'NEW' | 'PAID' | 'SUBMITTED'>('NEW');
   const [activePillar, setActivePillar] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>(
     AWARD_CATEGORIES[0].title
@@ -409,6 +417,70 @@ export default function GlobalLiteratureSummitClient() {
   const [selectedAgeGroup, setSelectedAgeGroup] = useState<string>(
     `${AGE_GROUPS[0].title} (${AGE_GROUPS[0].range})`
   );
+
+  // Sync user's Summit journey state (NEW -> PAID -> SUBMITTED) from localStorage + background backend verification
+  useEffect(() => {
+    const syncJourneyState = async () => {
+      const existingSubmission = readGlobalSummitSubmission();
+      if (existingSubmission && existingSubmission.registrationId) {
+        setJourneyState('SUBMITTED');
+        return;
+      }
+
+      const draft = readGlobalSummitDraftReg();
+      const orderIds = readRememberedGlobalSummitOrderIds();
+
+      if (draft?.paymentStatus === 'PAID' && draft.paidOrderId) {
+        setJourneyState('PAID');
+      }
+
+      if (orderIds.length > 0 || draft?.docId || draft?.registrationId) {
+        const verified = await verifyGlobalSummitPaymentStatus({
+          orderId: orderIds[0],
+          orderIds,
+          docId: draft?.docId,
+          registrationId: draft?.registrationId,
+          email: draft?.email,
+          phone: draft?.phone,
+        });
+
+        if (verified.status === 'ALREADY_SUBMITTED') {
+          setJourneyState('SUBMITTED');
+        } else if (verified.paid) {
+          setJourneyState('PAID');
+          if (draft) {
+            saveGlobalSummitDraftReg({
+              ...draft,
+              paymentStatus: 'PAID',
+              paidOrderId: verified.orderId || draft.paidOrderId,
+            });
+          }
+        } else if (draft?.paymentStatus === 'PAID' && verified.status && verified.status !== 'ERROR') {
+          setJourneyState('NEW');
+          saveGlobalSummitDraftReg({ ...draft, paymentStatus: 'PENDING' });
+        }
+      }
+    };
+
+    syncJourneyState();
+
+    const handleReturn = () => {
+      if (document.visibilityState === 'visible') {
+        syncJourneyState();
+      }
+    };
+    window.addEventListener('focus', handleReturn);
+    document.addEventListener('visibilitychange', handleReturn);
+    return () => {
+      window.removeEventListener('focus', handleReturn);
+      document.removeEventListener('visibilitychange', handleReturn);
+    };
+  }, []);
+
+  const ctaHref =
+    journeyState === 'SUBMITTED'
+      ? '/global-literature-summit/thank-you'
+      : '/global-literature-summit/register';
 
   useEffect(() => {
     const updateVisibility = () => {
@@ -427,6 +499,14 @@ export default function GlobalLiteratureSummitClient() {
   }, []);
 
   const scrollToNomination = (categoryTitle?: string, ageLabel?: string) => {
+    if (journeyState === 'SUBMITTED') {
+      router.push('/global-literature-summit/thank-you');
+      return;
+    }
+    if (journeyState === 'PAID') {
+      router.push('/global-literature-summit/register');
+      return;
+    }
     const params = new URLSearchParams();
     if (categoryTitle) {
       setSelectedCategory(categoryTitle);
@@ -568,7 +648,7 @@ export default function GlobalLiteratureSummitClient() {
                     alt="Inkfetish Official Logo"
                     className="w-5 h-5 sm:w-7 sm:h-7 rounded-full object-cover ring-1 ring-[#E8C47A]/80 shrink-0"
                   />
-                  <span className="text-[10px] sm:text-[12px] font-semibold tracking-[0.04em] text-[#FFF2CE]">
+                  <span className="text-[11.5px] sm:text-[12px] font-semibold tracking-[0.04em] text-[#FFF2CE]">
                     An Initiative by <span className="lowercase text-[#F5D690]">ink.fetish</span>
                   </span>
                 </div>
@@ -576,7 +656,7 @@ export default function GlobalLiteratureSummitClient() {
                   aria-hidden="true"
                   className="h-3.5 sm:h-4 w-[1px] bg-[#C89B54]/45 shrink-0"
                 />
-                <span className="text-[9px] sm:text-[11px] font-medium text-[#E5BC6E]">
+                <span className="text-[11px] sm:text-[11px] font-medium text-[#E5BC6E]">
                   MSME &amp; GST Registered Company
                 </span>
               </div>
@@ -640,11 +720,11 @@ export default function GlobalLiteratureSummitClient() {
                       className="w-6 h-6 rounded-full object-cover ring-1 ring-[#E8C47A]/80"
                     />
                   </div>
-                  <div className="leading-tight">
-                    <p className="text-[11px] sm:text-[12px] font-semibold text-[#FFF2CE]">
+                  <div className="leading-snug">
+                    <p className="text-[13px] sm:text-[12.5px] font-semibold text-[#FFF6DF]">
                       Trusted by 4,500+ Writers
                     </p>
-                    <p className="text-[10px] sm:text-[11px] text-[#D7C29E]">
+                    <p className="text-[12px] sm:text-[11.5px] text-[#EFE0C2]">
                       around 20+ states
                     </p>
                   </div>
@@ -662,11 +742,11 @@ export default function GlobalLiteratureSummitClient() {
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E8C47A] opacity-60" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-[#F0CE87]" />
                   </span>
-                  <div className="leading-tight">
-                    <p className="text-[11px] sm:text-[12px] font-semibold text-[#FFF2CE]">
+                  <div className="leading-snug">
+                    <p className="text-[13px] sm:text-[12.5px] font-semibold text-[#FFF6DF]">
                       Online Mode
                     </p>
-                    <p className="text-[10px] sm:text-[11px] text-[#D7C29E]">
+                    <p className="text-[12px] sm:text-[11.5px] text-[#EFE0C2]">
                       participate from anywhere
                     </p>
                   </div>
@@ -675,21 +755,21 @@ export default function GlobalLiteratureSummitClient() {
 
               {/* Unboxed Joining Fee & 2-Entry Line (matching the sleek archival hairline style above) */}
               <Link
-                href="/global-literature-summit/register"
+                href={ctaHref}
                 className="group mt-3 sm:mt-3.5 inline-flex items-center justify-center gap-2.5 sm:gap-3 border-b border-[#C89B54]/25 pb-3 px-4 sm:px-6 transition-opacity hover:opacity-95"
                 style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
               >
                 <span
-                  className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-[#6E0B15]/85 border border-[#E8C47A]/65 text-[11px] sm:text-[12px] font-bold text-[#FFE8A8] shrink-0"
+                  className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-[#6E0B15]/85 border border-[#E8C47A]/65 text-[12.5px] sm:text-[12px] font-bold text-[#FFE8A8] shrink-0"
                   style={{ fontFamily: 'var(--font-cinzel), serif' }}
                 >
                   ₹599
                 </span>
-                <div className="text-left leading-tight">
-                  <p className="text-[11.5px] sm:text-[12.5px] font-semibold text-[#FFF2CE]">
+                <div className="text-left leading-snug">
+                  <p className="text-[13px] sm:text-[13px] font-semibold text-[#FFF6DF]">
                     ₹599 Joining Fee · Submit 2 Entries
                   </p>
-                  <p className="text-[10px] sm:text-[11px] text-[#D7C29E]">
+                  <p className="text-[12px] sm:text-[11.5px] text-[#EFE0C2]">
                     2 write-ups in your selected category
                   </p>
                 </div>
@@ -704,15 +784,21 @@ export default function GlobalLiteratureSummitClient() {
               {/* Primary Hero CTA Button (Sleek, Single-Line, Compact) */}
               <div className="mt-4 sm:mt-5 flex justify-center">
                 <Link
-                  href="/global-literature-summit/register"
-                  className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-2.5 min-h-[40px] sm:min-h-[42px] rounded-[4px] bg-gradient-to-r from-[#BC8839] via-[#F2CE7C] to-[#C08C3C] text-[#140406] font-bold text-[11px] sm:text-[12px] uppercase tracking-[0.16em] whitespace-nowrap shadow-[0_6px_22px_rgba(242,206,124,0.3)] hover:brightness-105 active:scale-[0.98] transition-all"
+                  href={ctaHref}
+                  className="relative overflow-hidden inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-2.5 min-h-[40px] sm:min-h-[42px] rounded-[4px] bg-gradient-to-r from-[#BC8839] via-[#F2CE7C] to-[#C08C3C] text-[#140406] font-bold text-[12.5px] sm:text-[12px] uppercase tracking-[0.16em] whitespace-nowrap shadow-[0_6px_22px_rgba(242,206,124,0.3)] hover:brightness-105 active:scale-[0.98] transition-all"
                   style={{ fontFamily: 'var(--font-cinzel), serif' }}
                 >
                   <span
                     aria-hidden="true"
                     className="gls-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/65 to-transparent"
                   />
-                  <span className="relative z-10">Register for Summit</span>
+                  <span className="relative z-10">
+                    {journeyState === 'SUBMITTED'
+                      ? 'View Your Submission'
+                      : journeyState === 'PAID'
+                      ? 'Submit Your Writing'
+                      : 'Register for Summit'}
+                  </span>
                   <span aria-hidden="true" className="relative z-10">→</span>
                 </Link>
               </div>
@@ -728,7 +814,7 @@ export default function GlobalLiteratureSummitClient() {
           className="relative bg-[#110507] pt-3 sm:pt-4 pb-5 sm:pb-7 overflow-hidden"
         >
           <p
-            className="text-center text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#E8C47A]/85 px-4 mb-3"
+            className="text-center text-[11px] sm:text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#E8C47A]/85 px-4 mb-3"
             style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
           >
             ✦ Glimpses of 4,500+ Certified Writers &amp; Winners Across India ✦
@@ -774,7 +860,7 @@ export default function GlobalLiteratureSummitClient() {
           className="relative bg-[#110507] px-3 sm:px-10 lg:px-14 pt-6 sm:pt-9 lg:pt-10 pb-9 sm:pb-12"
         >
           <div className="mb-7 sm:mb-9 text-center px-2">
-            <p className="text-[10.5px] sm:text-[11px] uppercase tracking-[0.24em] text-[#DFAF5E]">
+            <p className="text-[12px] sm:text-[11px] uppercase tracking-[0.24em] text-[#DFAF5E]">
               ✦ Open Submissions · 2026 ✦
             </p>
             <h2
@@ -819,11 +905,11 @@ export default function GlobalLiteratureSummitClient() {
                           aria-hidden="true"
                           className="absolute inset-[3px] sm:inset-[4px] border border-[#F1D596]/40 pointer-events-none"
                         />
-                        <span className="block text-[8px] sm:text-[9px] text-[#E8C47A] mb-0.5">
+                        <span className="block text-[9.5px] sm:text-[9px] text-[#E8C47A] mb-0.5">
                           ♡
                         </span>
                         <span
-                          className="block text-[10.5px] sm:text-[13.5px] lg:text-[15px] leading-[1.28] text-[#F8E9C4] tracking-[0.03em]"
+                          className="block text-[13px] sm:text-[14px] lg:text-[15px] leading-[1.24] font-medium text-[#FFF6DF] tracking-[0.02em]"
                           style={{ fontFamily: 'var(--font-cormorant), serif' }}
                         >
                           {pillar.labelTop}
@@ -832,7 +918,7 @@ export default function GlobalLiteratureSummitClient() {
                             {pillar.labelBottom}
                           </em>
                         </span>
-                        <span className="block text-[8px] sm:text-[9px] text-[#E8C47A] mt-0.5">
+                        <span className="block text-[9.5px] sm:text-[9px] text-[#E8C47A] mt-0.5">
                           ♡
                         </span>
                       </div>
@@ -851,11 +937,11 @@ export default function GlobalLiteratureSummitClient() {
                           aria-hidden="true"
                           className="absolute inset-[3px] sm:inset-[4px] border border-[#F1D596]/40 pointer-events-none"
                         />
-                        <span className="block text-[8px] sm:text-[9px] text-[#E8C47A] mb-0.5">
+                        <span className="block text-[9.5px] sm:text-[9px] text-[#E8C47A] mb-0.5">
                           ♡
                         </span>
                         <span
-                          className="block text-[10.5px] sm:text-[13.5px] lg:text-[15px] leading-[1.28] text-[#F8E9C4] tracking-[0.03em]"
+                          className="block text-[13px] sm:text-[14px] lg:text-[15px] leading-[1.24] font-medium text-[#FFF6DF] tracking-[0.02em]"
                           style={{ fontFamily: 'var(--font-cormorant), serif' }}
                         >
                           {pillar.labelTop}
@@ -864,7 +950,7 @@ export default function GlobalLiteratureSummitClient() {
                             {pillar.labelBottom}
                           </em>
                         </span>
-                        <span className="block text-[8px] sm:text-[9px] text-[#E8C47A] mt-0.5">
+                        <span className="block text-[9.5px] sm:text-[9px] text-[#E8C47A] mt-0.5">
                           ♡
                         </span>
                       </div>
@@ -892,7 +978,7 @@ export default function GlobalLiteratureSummitClient() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p
-                      className="text-[11px] uppercase tracking-[0.18em] text-[#E3B96A]"
+                      className="text-[12.5px] uppercase tracking-[0.18em] text-[#E3B96A]"
                       style={{ fontFamily: 'var(--font-cinzel), serif' }}
                     >
                       {activePillarData.subtitle}
@@ -914,7 +1000,7 @@ export default function GlobalLiteratureSummitClient() {
                             : 'Novels & Novellas'
                         )
                       }
-                      className="mt-3.5 inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-[#B98537] via-[#E5BE70] to-[#BD893A] text-[#140406] font-semibold text-[10.5px] uppercase tracking-[0.16em] border border-[#FFF2CE]/55 hover:brightness-110 transition-all cursor-pointer"
+                      className="mt-3.5 inline-flex items-center gap-1.5 px-4 py-1.5 bg-gradient-to-r from-[#B98537] via-[#E5BE70] to-[#BD893A] text-[#140406] font-semibold text-[12px] uppercase tracking-[0.16em] border border-[#FFF2CE]/55 hover:brightness-110 transition-all cursor-pointer"
                       style={{ fontFamily: 'var(--font-cinzel), serif' }}
                     >
                       <span>Register in this Category</span>
@@ -932,7 +1018,7 @@ export default function GlobalLiteratureSummitClient() {
                 </div>
               </div>
             ) : (
-              <p className="text-[11.5px] sm:text-[12px] italic text-[#C5A570]/85 tracking-[0.05em]">
+              <p className="text-[13px] sm:text-[12px] italic text-[#C5A570]/85 tracking-[0.05em]">
                 select a category crest above to inspect submission details
               </p>
             )}
@@ -950,7 +1036,7 @@ export default function GlobalLiteratureSummitClient() {
           ref={winnersSectionRef}
           className="pt-8 sm:pt-11 pb-1 px-4 text-center"
         >
-          <p className="text-[10.5px] sm:text-[11px] uppercase tracking-[0.24em] text-[#DFAF5E]">
+          <p className="text-[12px] sm:text-[11px] uppercase tracking-[0.24em] text-[#DFAF5E]">
             ✦ 2026 Honours ✦
           </p>
           <h2
@@ -1028,7 +1114,7 @@ export default function GlobalLiteratureSummitClient() {
                 <div className="mt-1 flex items-center justify-center gap-2 sm:gap-2.5 max-w-[290px] sm:max-w-[360px] mx-auto">
                   <span aria-hidden="true" className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-[#DFB56A]/65" />
                   <p
-                    className="text-[9px] sm:text-[11px] font-semibold uppercase tracking-[0.14em] sm:tracking-[0.22em] text-[#FCE9B8] whitespace-nowrap"
+                    className="text-[10px] sm:text-[11.5px] font-semibold uppercase tracking-[0.12em] sm:tracking-[0.22em] text-[#FCE9B8] whitespace-nowrap"
                     style={{ fontFamily: 'var(--font-cinzel), serif' }}
                   >
                     In Total Digital Cash Rewards
@@ -1044,7 +1130,7 @@ export default function GlobalLiteratureSummitClient() {
                   className="w-full py-1.5 bg-[#5E3E14]/55 border-y border-[#E3B96A]/35 overflow-hidden"
                 >
                   <div
-                    className="flex w-max animate-scroll-right whitespace-nowrap text-[9.5px] sm:text-[11px] tracking-[0.22em] uppercase text-[#E3B96A]/50"
+                    className="flex w-max animate-scroll-right whitespace-nowrap text-[11px] sm:text-[11px] tracking-[0.22em] uppercase text-[#E3B96A]/50"
                     style={{ fontFamily: 'var(--font-cinzel), serif' }}
                   >
                     <span className="pr-8">✦ ₹2,00,000 DIGITAL CASH REWARDS ↘ 10 WINNERS • ₹20,000 EACH ↘ GLOBAL LITERATURE SUMMIT 2026 ✦</span>
@@ -1054,7 +1140,7 @@ export default function GlobalLiteratureSummitClient() {
 
                 <div className="relative -mt-6 sm:-mt-7 py-1.5 sm:py-2 bg-gradient-to-r from-[#A57229] via-[#F2D38D] to-[#B57F30] text-[#1C0508] font-semibold shadow-[0_8px_22px_rgba(0,0,0,0.65)] -rotate-[4deg] overflow-hidden border-y border-[#FFF3CC]/60">
                   <div
-                    className="flex w-max animate-scroll-left whitespace-nowrap text-[9.5px] sm:text-[11px] tracking-[0.18em] uppercase"
+                    className="flex w-max animate-scroll-left whitespace-nowrap text-[11px] sm:text-[11px] tracking-[0.18em] uppercase"
                     style={{ fontFamily: 'var(--font-cinzel), serif' }}
                   >
                     <span className="pr-8">↘ 10 WINNERS • ₹20,000 EACH ↘ ₹2,00,000 IN TOTAL DIGITAL CASH REWARDS ↘</span>
@@ -1074,7 +1160,7 @@ export default function GlobalLiteratureSummitClient() {
                       10
                     </span>
                     <span
-                      className="block text-[10px] sm:text-[11.5px] uppercase tracking-[0.2em] text-[#F0CE87] mt-0.5"
+                      className="block text-[11.5px] sm:text-[11.5px] uppercase tracking-[0.2em] text-[#F0CE87] mt-0.5"
                       style={{ fontFamily: 'var(--font-cinzel), serif' }}
                     >
                       Winners
@@ -1102,7 +1188,7 @@ export default function GlobalLiteratureSummitClient() {
                       </span>
                     </div>
                     <span
-                      className="block text-[9.5px] sm:text-[11px] uppercase tracking-[0.26em] text-[#FCE9B8] -mt-0.5"
+                      className="block text-[11px] sm:text-[11px] uppercase tracking-[0.26em] text-[#FCE9B8] -mt-0.5"
                       style={{ fontFamily: 'var(--font-cinzel), serif' }}
                     >
                       Each · Digital Cash
@@ -1110,14 +1196,14 @@ export default function GlobalLiteratureSummitClient() {
                   </div>
                 </div>
 
-                <p className="mt-3 text-[11.5px] sm:text-[13px] italic text-[#DFC89F]">
+                <p className="mt-3 text-[13px] sm:text-[13px] italic text-[#DFC89F]">
                   Direct digital transfer to all 10 Grand Winners of 2026.
                 </p>
 
                 <button
                   type="button"
                   onClick={() => scrollToNomination()}
-                  className="mt-3.5 inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 min-h-[38px] sm:min-h-[40px] rounded-[3px] bg-gradient-to-r from-[#B98537] via-[#E8C272] to-[#BD893A] text-[#140406] font-bold text-[10px] sm:text-[11px] tracking-[0.13em] sm:tracking-[0.16em] uppercase whitespace-nowrap border border-[#FFF2CE]/60 shadow-[0_6px_18px_rgba(0,0,0,0.45)] hover:brightness-110 transition-all cursor-pointer"
+                  className="mt-3.5 inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 min-h-[38px] sm:min-h-[40px] rounded-[3px] bg-gradient-to-r from-[#B98537] via-[#E8C272] to-[#BD893A] text-[#140406] font-bold text-[11.5px] sm:text-[11px] tracking-[0.13em] sm:tracking-[0.16em] uppercase whitespace-nowrap border border-[#FFF2CE]/60 shadow-[0_6px_18px_rgba(0,0,0,0.45)] hover:brightness-110 transition-all cursor-pointer"
                   style={{ fontFamily: 'var(--font-cinzel), serif' }}
                 >
                   <span>Register for Summit</span>
@@ -1155,7 +1241,7 @@ export default function GlobalLiteratureSummitClient() {
               }}
             >
               <div
-                className="select-none whitespace-nowrap text-[9.5px] sm:text-[15px] lg:text-[17px] font-semibold tracking-[0.34em] uppercase text-[#F0CE87]/[0.24] rotate-180 py-6"
+                className="select-none whitespace-nowrap text-[11px] sm:text-[15px] lg:text-[17px] font-semibold tracking-[0.34em] uppercase text-[#F0CE87]/[0.24] rotate-180 py-6"
                 style={{
                   fontFamily: 'var(--font-cinzel), serif',
                   writingMode: 'vertical-rl',
@@ -1252,7 +1338,7 @@ export default function GlobalLiteratureSummitClient() {
               {/* RIGHT EDITORIAL COLUMN (Wider col-span-9 on mobile, col-span-8 on desktop) */}
               <div className="col-span-9 sm:col-span-8 pt-1 pr-0.5 sm:pr-0">
                 {/* Editorial Script/Italic Header + Tiny Crimson Pill */}
-                <p className="text-[9.5px] sm:text-[11px] uppercase tracking-[0.22em] text-[#DFAF5E]">
+                <p className="text-[11px] sm:text-[11px] uppercase tracking-[0.22em] text-[#DFAF5E]">
                   Exhibit II · Top 10 Winners&rsquo; Rewards
                 </p>
                 <h2
@@ -1263,15 +1349,10 @@ export default function GlobalLiteratureSummitClient() {
                   Top 10 Winners&rsquo; Rewards &amp; Prizes
                 </h2>
                 <div className="mt-1.5 flex items-center gap-2">
-                  <span className="inline-block px-2.5 py-[2px] rounded-full bg-[#6E0B15] border border-[#DFB56A]/50 text-[8.5px] sm:text-[9.5px] tracking-[0.2em] uppercase text-[#FCE9B8]">
+                  <span className="inline-block px-2.5 py-[2px] rounded-full bg-[#6E0B15] border border-[#DFB56A]/50 text-[10.5px] sm:text-[9.5px] tracking-[0.2em] uppercase text-[#FCE9B8]">
                     Grand Literature Summit 2026
                   </span>
                 </div>
-                <p className="mt-3 text-[11.5px] sm:text-[14px] italic leading-[1.52] text-[#DFC89F]">
-                  For the first time, we are bringing an incredible range of
-                  rewards and recognition for writers at this Grand Literature
-                  Summit 2026.
-                </p>
 
                 {/* FIRST 3 REWARDS (01 – 03): High-Contrast Eye-Catching Gold-Accented Plaques */}
                 <div className="mt-5 sm:mt-6 space-y-3 sm:space-y-3.5">
@@ -1282,13 +1363,13 @@ export default function GlobalLiteratureSummitClient() {
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#6E0B15] border border-[#F0CE87]/70 text-[9px] sm:text-[10px] font-bold text-[#FFF4CE] shrink-0"
+                          className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#6E0B15] border border-[#F0CE87]/70 text-[11px] sm:text-[10px] font-bold text-[#FFF4CE] shrink-0"
                           style={{ fontFamily: 'var(--font-cinzel), serif' }}
                         >
                           {benefit.numeral}
                         </span>
                         <span
-                          className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E3B96A]"
+                          className="text-[11px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E3B96A]"
                           style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                         >
                           {benefit.subtitle}
@@ -1296,14 +1377,14 @@ export default function GlobalLiteratureSummitClient() {
                       </div>
 
                       <h3
-                        className="mt-1.5 text-[18px] sm:text-[23px] leading-[1.18] font-bold text-[#FFF5D6]"
+                        className="mt-1.5 text-[19.5px] sm:text-[23px] leading-[1.18] font-bold text-[#FFF8E4]"
                         style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                       >
                         {benefit.title}
                       </h3>
 
                       <p
-                        className="mt-1 text-[11.5px] sm:text-[13px] leading-[1.52] text-[#EAD8B6]"
+                        className="mt-1.5 text-[13.5px] sm:text-[13.5px] leading-[1.58] text-[#F4E6CA]"
                         style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                       >
                         {benefit.detail}
@@ -1319,7 +1400,7 @@ export default function GlobalLiteratureSummitClient() {
                     <span aria-hidden="true" className="w-[5px] h-[5px] rounded-full bg-[#E3B96A]" />
                     <span aria-hidden="true" className="w-[4px] h-[4px] rounded-full border border-[#E3B96A]" />
                     <span aria-hidden="true" className="w-[5px] h-[5px] rounded-full bg-[#E3B96A]" />
-                    <span className="px-2.5 py-[2px] bg-[#6E0B15] border border-[#DFB56A]/45 text-[8.5px] sm:text-[9.5px] uppercase tracking-[0.18em] text-[#FCE9B8]">
+                    <span className="px-2.5 py-[2px] bg-[#6E0B15] border border-[#DFB56A]/45 text-[10.5px] sm:text-[9.5px] uppercase tracking-[0.18em] text-[#FCE9B8]">
                       Plus Exclusive Honours
                     </span>
                   </div>
@@ -1338,13 +1419,13 @@ export default function GlobalLiteratureSummitClient() {
                     >
                       <div className="flex items-center gap-2">
                         <span
-                          className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#6E0B15] border border-[#F0CE87]/70 text-[9px] sm:text-[10px] font-bold text-[#FFF4CE] shrink-0"
+                          className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#6E0B15] border border-[#F0CE87]/70 text-[11px] sm:text-[10px] font-bold text-[#FFF4CE] shrink-0"
                           style={{ fontFamily: 'var(--font-cinzel), serif' }}
                         >
                           {benefit.numeral}
                         </span>
                         <span
-                          className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E3B96A]"
+                          className="text-[11px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-[#E3B96A]"
                           style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                         >
                           {benefit.subtitle}
@@ -1352,14 +1433,14 @@ export default function GlobalLiteratureSummitClient() {
                       </div>
 
                       <h3
-                        className="mt-1.5 text-[18px] sm:text-[23px] leading-[1.18] font-bold text-[#FFF5D6]"
+                        className="mt-1.5 text-[19.5px] sm:text-[23px] leading-[1.18] font-bold text-[#FFF8E4]"
                         style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                       >
                         {benefit.title}
                       </h3>
 
                       <p
-                        className="mt-1 text-[11.5px] sm:text-[13px] leading-[1.52] text-[#EAD8B6]"
+                        className="mt-1.5 text-[13.5px] sm:text-[13.5px] leading-[1.58] text-[#F4E6CA]"
                         style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                       >
                         {benefit.detail}
@@ -1403,7 +1484,7 @@ export default function GlobalLiteratureSummitClient() {
           {/* Centered Monumental Header */}
           <div className="text-center max-w-[540px] mx-auto">
             <p
-              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
+              className="text-[11.5px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               ✦ Guaranteed For Every Participant ✦
@@ -1419,7 +1500,7 @@ export default function GlobalLiteratureSummitClient() {
               </span>
             </h2>
             <p
-              className="mt-2 text-[12px] sm:text-[14px] leading-[1.55] text-[#EAD8B6]"
+              className="mt-2 text-[13px] sm:text-[14.5px] leading-[1.55] text-[#EAD8B6]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               Every registered participant receives all four official 2026
@@ -1476,19 +1557,19 @@ export default function GlobalLiteratureSummitClient() {
                   </svg>
                 </div>
                 <span
-                  className="mt-3 text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
+                  className="mt-3 text-[10.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   01 · Guaranteed
                 </span>
                 <h3
-                  className="mt-1 text-[17px] sm:text-[23px] leading-[1.15] font-bold text-[#FFF5D6]"
+                  className="mt-1 text-[18.5px] sm:text-[23px] leading-[1.16] font-bold text-[#FFF8E4]"
                   style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                 >
                   Certificate of Merit
                 </h3>
                 <p
-                  className="mt-1.5 text-[10.5px] sm:text-[13px] leading-[1.5] text-[#EAD8B6] max-w-[210px]"
+                  className="mt-1.5 text-[12.5px] sm:text-[13.5px] leading-[1.5] text-[#F4E6CA] max-w-[210px]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   For every participant.
@@ -1506,19 +1587,19 @@ export default function GlobalLiteratureSummitClient() {
                   </svg>
                 </div>
                 <span
-                  className="mt-3 text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
+                  className="mt-3 text-[10.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   02 · Guaranteed
                 </span>
                 <h3
-                  className="mt-1 text-[17px] sm:text-[23px] leading-[1.15] font-bold text-[#FFF5D6]"
+                  className="mt-1 text-[18.5px] sm:text-[23px] leading-[1.16] font-bold text-[#FFF8E4]"
                   style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                 >
                   Certificate of Excellence
                 </h3>
                 <p
-                  className="mt-1.5 text-[10.5px] sm:text-[13px] leading-[1.5] text-[#EAD8B6] max-w-[210px]"
+                  className="mt-1.5 text-[12.5px] sm:text-[13.5px] leading-[1.5] text-[#F4E6CA] max-w-[210px]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   For all participants.
@@ -1535,19 +1616,19 @@ export default function GlobalLiteratureSummitClient() {
                   </svg>
                 </div>
                 <span
-                  className="mt-3 text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
+                  className="mt-3 text-[10.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   03 · Published
                 </span>
                 <h3
-                  className="mt-1 text-[17px] sm:text-[23px] leading-[1.15] font-bold text-[#FFF5D6]"
+                  className="mt-1 text-[18.5px] sm:text-[23px] leading-[1.16] font-bold text-[#FFF8E4]"
                   style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                 >
                   Global Anthology Publication
                 </h3>
                 <p
-                  className="mt-1.5 text-[10.5px] sm:text-[13px] leading-[1.5] text-[#EAD8B6] max-w-[230px]"
+                  className="mt-1.5 text-[12.5px] sm:text-[13.5px] leading-[1.5] text-[#F4E6CA] max-w-[230px]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   Every submitted entry will be published in our Global Anthology Book.
@@ -1566,19 +1647,19 @@ export default function GlobalLiteratureSummitClient() {
                   </svg>
                 </div>
                 <span
-                  className="mt-3 text-[8.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
+                  className="mt-3 text-[10.5px] sm:text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   04 · Global Recognition
                 </span>
                 <h3
-                  className="mt-1 text-[17px] sm:text-[23px] leading-[1.15] font-bold text-[#FFF5D6]"
+                  className="mt-1 text-[18.5px] sm:text-[23px] leading-[1.16] font-bold text-[#FFF8E4]"
                   style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                 >
                   Exclusive Writer ID Card
                 </h3>
                 <p
-                  className="mt-1.5 text-[10.5px] sm:text-[13px] leading-[1.5] text-[#EAD8B6] max-w-[230px]"
+                  className="mt-1.5 text-[12.5px] sm:text-[13.5px] leading-[1.5] text-[#F4E6CA] max-w-[230px]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   Get your own writer ID card for global recognition.
@@ -1592,7 +1673,7 @@ export default function GlobalLiteratureSummitClient() {
             <button
               type="button"
               onClick={() => scrollToNomination()}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3 min-h-[46px] bg-gradient-to-r from-[#B98537] via-[#E8C272] to-[#BD893A] text-[#140406] font-semibold text-[11.5px] sm:text-[12.5px] tracking-[0.18em] uppercase border border-[#FFF2CE]/60 shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:brightness-110 transition-all cursor-pointer"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3 min-h-[46px] bg-gradient-to-r from-[#B98537] via-[#E8C272] to-[#BD893A] text-[#140406] font-semibold text-[13px] sm:text-[12.5px] tracking-[0.18em] uppercase border border-[#FFF2CE]/60 shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:brightness-110 transition-all cursor-pointer"
               style={{ fontFamily: 'var(--font-cinzel), serif' }}
             >
               <span>Register &amp; Claim All 4 Benefits</span>
@@ -1651,7 +1732,7 @@ export default function GlobalLiteratureSummitClient() {
         >
           {/* Centered Museum Header */}
           <div className="text-center max-w-[520px] mx-auto">
-            <p className="text-[10.5px] sm:text-[11px] uppercase tracking-[0.24em] text-[#DFAF5E]">
+            <p className="text-[12px] sm:text-[11px] uppercase tracking-[0.24em] text-[#DFAF5E]">
               ✦ Exhibit I · Generations of Ink ✦
             </p>
             <h2
@@ -1698,7 +1779,7 @@ export default function GlobalLiteratureSummitClient() {
               >
                 <span className="w-[5px] h-[5px] rounded-full bg-[#E3B96A]" />
                 <span className="h-[1px] bg-gradient-to-r from-[#C89B54]/70 via-[#E3B96A] to-[#C89B54]/70 flex-1" />
-                <span className="px-2 text-[10px] text-[#E3B96A]">✦</span>
+                <span className="px-2 text-[11.5px] text-[#E3B96A]">✦</span>
                 <span className="h-[1px] bg-gradient-to-r from-[#C89B54]/70 via-[#E3B96A] to-[#C89B54]/70 flex-1" />
                 <span className="w-[5px] h-[5px] rounded-full bg-[#E3B96A]" />
               </div>
@@ -1745,7 +1826,7 @@ export default function GlobalLiteratureSummitClient() {
                   </div>
 
                   {/* Monumental Unboxed Editorial Typography */}
-                  <p className="mt-4 text-[9px] sm:text-[10px] uppercase tracking-[0.22em] text-[#DFAF5E]">
+                  <p className="mt-4 text-[11px] sm:text-[10px] uppercase tracking-[0.22em] text-[#DFAF5E]">
                     Division I
                   </p>
                   <h3
@@ -1755,13 +1836,13 @@ export default function GlobalLiteratureSummitClient() {
                     Gen-Z
                   </h3>
                   <p
-                    className="text-[12px] sm:text-[14px] uppercase tracking-[0.18em] text-[#F8EBCD] mt-0.5"
+                    className="text-[13px] sm:text-[14.5px] uppercase tracking-[0.18em] text-[#F8EBCD] mt-0.5"
                     style={{ fontFamily: 'var(--font-cinzel), serif' }}
                   >
                     Age Group
                   </p>
                   <span
-                    className="mt-2.5 inline-flex items-center px-3 sm:px-3.5 py-1 rounded-full bg-[#6E0B15]/85 border border-[#F0CE87]/70 text-[11.5px] sm:text-[13.5px] font-bold tracking-[0.06em] text-[#FFF4CE] shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
+                    className="mt-2.5 inline-flex items-center px-3 sm:px-3.5 py-1 rounded-full bg-[#6E0B15]/85 border border-[#F0CE87]/70 text-[13px] sm:text-[13.5px] font-bold tracking-[0.06em] text-[#FFF4CE] shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                     style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
                     {group.salon}
@@ -1811,7 +1892,7 @@ export default function GlobalLiteratureSummitClient() {
                   </div>
 
                   {/* Monumental Unboxed Editorial Typography */}
-                  <p className="mt-4 text-[9px] sm:text-[10px] uppercase tracking-[0.22em] text-[#DFAF5E]">
+                  <p className="mt-4 text-[11px] sm:text-[10px] uppercase tracking-[0.22em] text-[#DFAF5E]">
                     Division II
                   </p>
                   <h3
@@ -1821,13 +1902,13 @@ export default function GlobalLiteratureSummitClient() {
                     Senior
                   </h3>
                   <p
-                    className="text-[12px] sm:text-[14px] uppercase tracking-[0.18em] text-[#F8EBCD] mt-0.5"
+                    className="text-[13px] sm:text-[14.5px] uppercase tracking-[0.18em] text-[#F8EBCD] mt-0.5"
                     style={{ fontFamily: 'var(--font-cinzel), serif' }}
                   >
                     Age Group
                   </p>
                   <span
-                    className="mt-2.5 inline-flex items-center px-3 sm:px-3.5 py-1 rounded-full bg-[#6E0B15]/85 border border-[#F0CE87]/70 text-[11.5px] sm:text-[13.5px] font-bold tracking-[0.06em] text-[#FFF4CE] shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
+                    className="mt-2.5 inline-flex items-center px-3 sm:px-3.5 py-1 rounded-full bg-[#6E0B15]/85 border border-[#F0CE87]/70 text-[13px] sm:text-[13.5px] font-bold tracking-[0.06em] text-[#FFF4CE] shadow-[0_4px_14px_rgba(0,0,0,0.45)]"
                     style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
                     {group.salon}
@@ -1839,7 +1920,7 @@ export default function GlobalLiteratureSummitClient() {
 
           {/* Museum Archival Footnote Ribbon */}
           <div className="mt-8 max-w-[600px] mx-auto border-y border-[#C89B54]/25 bg-[#180609]/65 py-3 px-4 text-center">
-            <p className="text-[11.5px] sm:text-[13.5px] italic text-[#DFC89F]">
+            <p className="text-[13px] sm:text-[13.5px] italic text-[#DFC89F]">
               ✦ Peer-Tier Guarantee: Gen-Z voices and Senior authors are
               evaluated independently — each age division crowns its own
               Laureates. ✦
@@ -1877,7 +1958,7 @@ export default function GlobalLiteratureSummitClient() {
           {/* Centered Header + Floating Crimson Wax-Sealed Scroll & Gold Nib */}
           <div className="text-center max-w-[540px] mx-auto">
             <p
-              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
+              className="text-[11.5px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               ✦ How It Works · Step-by-Step ✦
@@ -1890,7 +1971,7 @@ export default function GlobalLiteratureSummitClient() {
               What Happens After You Join
             </h2>
             <p
-              className="mt-2 text-[12px] sm:text-[14px] leading-[1.55] text-[#EAD8B6]"
+              className="mt-2 text-[13px] sm:text-[14.5px] leading-[1.55] text-[#EAD8B6]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               From ₹599 registration (2 entries) to daily updates, the 15th
@@ -1985,13 +2066,13 @@ export default function GlobalLiteratureSummitClient() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
+                          className="text-[11px] sm:text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#E8C47A]"
                           style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                         >
                           Step 0{idx + 1}
                         </span>
                         <span
-                          className={`shrink-0 px-2.5 py-[2px] rounded-[3px] text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.08em] whitespace-nowrap ${
+                          className={`shrink-0 px-2.5 py-[2px] rounded-[3px] text-[11px] sm:text-[10.5px] font-bold uppercase tracking-[0.08em] whitespace-nowrap ${
                             isCeremony
                               ? 'bg-gradient-to-r from-[#C6903E] via-[#F0CA78] to-[#C6903E] text-[#140406]'
                               : 'bg-[#E8C47A]/14 border border-[#F0CE87]/45 text-[#FFE8A8]'
@@ -2003,13 +2084,13 @@ export default function GlobalLiteratureSummitClient() {
                       </div>
 
                       <h3
-                        className="mt-1 text-[17px] sm:text-[21px] leading-[1.18] font-bold text-[#FFF5D6]"
+                        className="mt-1 text-[19px] sm:text-[21px] leading-[1.2] font-bold text-[#FFF8E4]"
                         style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                       >
                         {step.title}
                       </h3>
                       <p
-                        className="mt-0.5 text-[11px] sm:text-[12.5px] leading-[1.48] text-[#DFC89F]"
+                        className="mt-1 text-[13.5px] sm:text-[13.5px] leading-[1.55] text-[#F4E6CA]"
                         style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                       >
                         {step.detail}
@@ -2025,7 +2106,7 @@ export default function GlobalLiteratureSummitClient() {
               <button
                 type="button"
                 onClick={() => scrollToNomination()}
-                className="w-full sm:w-auto rounded-[4px] inline-flex items-center justify-center gap-2.5 px-8 py-3 min-h-[46px] bg-gradient-to-r from-[#B88334] via-[#F2CE7C] to-[#BC8738] text-[#140406] font-bold text-[11.5px] sm:text-[12.5px] uppercase tracking-[0.18em] shadow-[inset_0_1px_0_rgba(255,252,240,0.65),0_10px_28px_rgba(212,162,76,0.3)] hover:brightness-105 transition-all cursor-pointer"
+                className="w-full sm:w-auto rounded-[4px] inline-flex items-center justify-center gap-2.5 px-8 py-3 min-h-[46px] bg-gradient-to-r from-[#B88334] via-[#F2CE7C] to-[#BC8738] text-[#140406] font-bold text-[13px] sm:text-[12.5px] uppercase tracking-[0.18em] shadow-[inset_0_1px_0_rgba(255,252,240,0.65),0_10px_28px_rgba(212,162,76,0.3)] hover:brightness-105 transition-all cursor-pointer"
                 style={{ fontFamily: 'var(--font-cinzel), serif' }}
               >
                 <span>Pay ₹599 &amp; Join Summit (2 Entries)</span>
@@ -2060,7 +2141,7 @@ export default function GlobalLiteratureSummitClient() {
         >
           <div className="text-center max-w-[540px] mx-auto mb-7 sm:mb-9">
             <p
-              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
+              className="text-[11.5px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               ✦ Glimpses From Past Editions ✦
@@ -2073,7 +2154,7 @@ export default function GlobalLiteratureSummitClient() {
               Our Previous Writers &amp; Winners
             </h2>
             <p
-              className="mt-2 text-[12px] sm:text-[13.5px] leading-[1.55] text-[#DFC89F]"
+              className="mt-2 text-[13px] sm:text-[14px] leading-[1.55] text-[#DFC89F]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               Celebrating poets, storytellers, and certified authors from our
@@ -2110,7 +2191,7 @@ export default function GlobalLiteratureSummitClient() {
         <section className="relative px-4 sm:px-10 lg:px-14 py-10 sm:py-13">
           <div className="text-center max-w-[480px] mx-auto mb-8 sm:mb-9">
             <p
-              className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
+              className="text-[11.5px] sm:text-[11px] font-semibold uppercase tracking-[0.26em] text-[#E8C47A]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               ✦ Key Dates &amp; Deadlines ✦
@@ -2122,7 +2203,7 @@ export default function GlobalLiteratureSummitClient() {
               Summit Calendar
             </h2>
             <p
-              className="mt-1.5 text-[12px] sm:text-[13.5px] text-[#D7C29E]"
+              className="mt-1.5 text-[13px] sm:text-[14px] text-[#D7C29E]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               Mark the 10-day submission deadline, 15th January live results, and
@@ -2162,7 +2243,7 @@ export default function GlobalLiteratureSummitClient() {
                     }`}
                   >
                     <p
-                      className="text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#FFF2CE]"
+                      className="text-[11px] sm:text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#FFF2CE]"
                       style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                     >
                       {leaf.month}
@@ -2179,7 +2260,7 @@ export default function GlobalLiteratureSummitClient() {
                         {leaf.day}
                       </p>
                       <p
-                        className="mt-1 text-[8.5px] sm:text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E8C47A]"
+                        className="mt-1 text-[10.5px] sm:text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E8C47A]"
                         style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                       >
                         {leaf.unit}
@@ -2188,13 +2269,13 @@ export default function GlobalLiteratureSummitClient() {
 
                     <div className="mt-3 pt-2.5 border-t border-dashed border-[#C89B54]/35 w-full">
                       <h3
-                        className="text-[15px] sm:text-[17.5px] leading-[1.2] font-bold text-[#FFF5D6]"
+                        className="text-[16.5px] sm:text-[18px] leading-[1.22] font-bold text-[#FFF8E4]"
                         style={{ fontFamily: 'var(--font-cormorant), Georgia, serif' }}
                       >
                         {leaf.title}
                       </h3>
                       <p
-                        className="mt-1 text-[10.5px] sm:text-[12px] leading-[1.45] text-[#DFC89F]"
+                        className="mt-1 text-[12.5px] sm:text-[12.5px] leading-[1.5] text-[#F2E2C2]"
                         style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                       >
                         {leaf.note}
@@ -2227,7 +2308,7 @@ export default function GlobalLiteratureSummitClient() {
             />
 
             <div className="relative z-10 max-w-[500px] mx-auto">
-              <span className="inline-block px-3.5 py-0.5 rounded-full bg-[#7A0B16] border border-[#E3B96A]/45 text-[#F8E7BF] text-[10px] tracking-[0.2em] uppercase">
+              <span className="inline-block px-3.5 py-0.5 rounded-full bg-[#7A0B16] border border-[#E3B96A]/45 text-[#F8E7BF] text-[11.5px] tracking-[0.2em] uppercase">
                 Official Entry Folio · 2026
               </span>
               <h2
@@ -2245,12 +2326,18 @@ export default function GlobalLiteratureSummitClient() {
 
               <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
                 <Link
-                  href="/global-literature-summit/register"
+                  href={ctaHref}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-9 py-3.5 min-h-[48px] bg-gradient-to-r from-[#B98537] via-[#E5BE70] to-[#BD893A] text-[#140406] font-semibold text-[12.5px] uppercase tracking-[0.2em] border border-[#F5DDA4]/60 shadow-[0_8px_26px_rgba(200,150,70,0.28)] hover:brightness-110 transition-all"
                   style={{ fontFamily: 'var(--font-cinzel), serif' }}
                 >
                   <span>✦</span>
-                  <span>Proceed to Registration</span>
+                  <span>
+                    {journeyState === 'SUBMITTED'
+                      ? 'View Submission Receipt'
+                      : journeyState === 'PAID'
+                      ? 'Open Submission Portal'
+                      : 'Proceed to Registration'}
+                  </span>
                   <span aria-hidden="true">→</span>
                 </Link>
               </div>
@@ -2283,7 +2370,7 @@ export default function GlobalLiteratureSummitClient() {
 
             {/* Brand & MSME/GST Line */}
             <div
-              className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-[12px] text-[#DFC89F]"
+              className="mt-4 inline-flex flex-wrap items-center justify-center gap-2 text-[12.5px] sm:text-[12px] text-[#DFC89F]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               <img
@@ -2304,12 +2391,12 @@ export default function GlobalLiteratureSummitClient() {
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               <p
-                className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.24em] text-[#E8C47A]"
+                className="text-[11px] sm:text-[10.5px] font-semibold uppercase tracking-[0.24em] text-[#E8C47A]"
                 style={{ fontFamily: 'var(--font-cinzel), serif' }}
               >
                 ✦ Writer Support Desk ✦
               </p>
-              <p className="mt-1 text-[11.5px] sm:text-[12.5px] text-[#D7C29E]">
+              <p className="mt-1 text-[13px] sm:text-[12.5px] text-[#D7C29E]">
                 Need help with registration, submissions, or awards? Reach our team directly:
               </p>
 
@@ -2327,7 +2414,7 @@ export default function GlobalLiteratureSummitClient() {
                     </svg>
                   </span>
                   <div className="text-left leading-tight">
-                    <span className="block text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#E8C47A]">
+                    <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E8C47A]">
                       WhatsApp · Fastest
                     </span>
                     <span className="block text-[13px] font-semibold text-[#FFF4DC] group-hover:text-white">
@@ -2348,7 +2435,7 @@ export default function GlobalLiteratureSummitClient() {
                     </svg>
                   </span>
                   <div className="text-left leading-tight">
-                    <span className="block text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#E8C47A]">
+                    <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E8C47A]">
                       Support Email
                     </span>
                     <span className="block text-[13px] font-semibold text-[#FFF4DC] group-hover:text-white">
@@ -2358,14 +2445,14 @@ export default function GlobalLiteratureSummitClient() {
                 </a>
               </div>
 
-              <p className="mt-3 text-[10.5px] text-[#C5A570]">
+              <p className="mt-3 text-[12px] text-[#C5A570]">
                 Mon – Sat · 10:00 AM – 7:00 PM IST · Typical reply within 2–4 hours
               </p>
             </div>
 
             {/* Bottom Legal & Navigation Links */}
             <div
-              className="mt-7 pt-5 border-t border-[#C89B54]/20 w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-[#CBB592]"
+              className="mt-7 pt-5 border-t border-[#C89B54]/20 w-full flex flex-col sm:flex-row items-center justify-between gap-3 text-[12.5px] text-[#CBB592]"
               style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
             >
               <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
@@ -2373,8 +2460,12 @@ export default function GlobalLiteratureSummitClient() {
                   ink.fetish Home
                 </Link>
                 <span aria-hidden="true" className="text-[#C89B54]/60">·</span>
-                <Link href="/global-literature-summit/register" className="hover:text-[#FFF2CE] transition-colors">
-                  Register
+                <Link href={ctaHref} className="hover:text-[#FFF2CE] transition-colors">
+                  {journeyState === 'SUBMITTED'
+                    ? 'My Submission'
+                    : journeyState === 'PAID'
+                    ? 'Submit Entry'
+                    : 'Register'}
                 </Link>
                 <span aria-hidden="true" className="text-[#C89B54]/60">·</span>
                 <Link href="/terms-and-conditions" className="hover:text-[#FFF2CE] transition-colors">
@@ -2389,7 +2480,7 @@ export default function GlobalLiteratureSummitClient() {
                   Refunds
                 </Link>
               </div>
-              <p className="text-[10.5px] text-[#9E8562]">
+              <p className="text-[12px] text-[#9E8562]">
                 © 2026 ink.fetish Publication
               </p>
             </div>
@@ -2457,9 +2548,9 @@ export default function GlobalLiteratureSummitClient() {
             </div>
           </div>
 
-          {/* Right: Borderless Continuously Shimmering Brushed-Gold "Join Summit" CTA */}
+          {/* Right: Borderless Continuously Shimmering Brushed-Gold CTA */}
           <Link
-            href="/global-literature-summit/register"
+            href={ctaHref}
             className="relative overflow-hidden shrink-0 inline-flex items-center justify-center gap-1 px-3 py-2 min-h-[36px] rounded-[4px] bg-gradient-to-r from-[#BC8839] via-[#F2CE7C] to-[#C08C3C] text-[#140406] font-bold text-[10px] uppercase tracking-[0.12em] border-0 shadow-[0_0_18px_rgba(242,206,124,0.42)] active:scale-[0.97] transition-transform whitespace-nowrap"
             style={{ fontFamily: 'var(--font-cinzel), serif' }}
           >
@@ -2468,7 +2559,13 @@ export default function GlobalLiteratureSummitClient() {
               aria-hidden="true"
               className="gls-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent"
             />
-            <span className="relative z-10">Join Summit</span>
+            <span className="relative z-10">
+              {journeyState === 'SUBMITTED'
+                ? 'View Receipt'
+                : journeyState === 'PAID'
+                ? 'Submit Now'
+                : 'Join Summit'}
+            </span>
             <span aria-hidden="true" className="relative z-10">→</span>
           </Link>
         </div>

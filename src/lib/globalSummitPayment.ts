@@ -50,7 +50,7 @@ export async function markGlobalSummitPaid(params: {
   if (category) paidData.category = category;
   if (ageDivision) paidData.ageDivision = ageDivision;
 
-  // 1. Fast write via Firebase Web SDK (<300ms)
+  // 1. Primary write via Firebase Web SDK
   try {
     await Promise.race([
       setDoc(
@@ -63,11 +63,11 @@ export async function markGlobalSummitPaid(params: {
       ),
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2500)),
     ]);
-  } catch {
-    // ignore Web SDK error and let Admin SDK attempt below
+  } catch (err) {
+    console.error('markGlobalSummitPaid Web SDK error:', err);
   }
 
-  // 2. Non-blocking Admin SDK write
+  // 2. Non-blocking Admin SDK mirror
   void (async () => {
     try {
       const firestore = getAdminDb();
@@ -89,11 +89,7 @@ export async function markGlobalSummitPaid(params: {
     }
   })();
 
-  return {
-    marked: true,
-    docId,
-    data: paidData,
-  };
+  return { marked: true, docId, data: paidData };
 }
 
 export async function markGlobalSummitFailed(params: {
@@ -114,22 +110,10 @@ export async function markGlobalSummitFailed(params: {
   };
 
   try {
-    const firestore = getAdminDb();
-    if (firestore) {
-      const ref = firestore.collection(GLOBAL_SUMMIT_COLLECTION).doc(docId);
-      const snap = await ref.get();
-      // Never downgrade an already PAID registration
-      if (snap.exists && snap.data()?.payment_status === 'PAID') {
-        return;
-      }
-      await ref.set(
-        {
-          ...failData,
-          payment_status: params.paymentStatus,
-        },
-        { merge: true }
-      );
-    }
+    await Promise.race([
+      setDoc(doc(db, GLOBAL_SUMMIT_COLLECTION, docId), failData, { merge: true }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000)),
+    ]);
   } catch {
     // ignore
   }

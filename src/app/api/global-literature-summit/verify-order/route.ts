@@ -97,17 +97,39 @@ export async function POST(req: Request) {
 
     const baseUrl = getCashfreeBaseUrl(appId);
 
-    // 0. Fast Firestore check (in case webhook already marked this registration PAID)
+    // 0. Fast Firestore check via Web SDK
     const lookupDocId = String(docId || registrationId || '').trim();
     if (lookupDocId) {
       const snap = await withTimeout(
         getDoc(doc(db, GLOBAL_SUMMIT_COLLECTION, lookupDocId)).catch(() => null),
-        1200,
+        1500,
         null
       );
 
-      const paidDoc =
-        snap?.exists() && snap.data()?.payment_status === 'PAID' ? snap.data() : null;
+      const existingDoc = snap?.exists() ? snap.data() : null;
+
+      if (existingDoc && existingDoc.status === 'SUBMITTED') {
+        return NextResponse.json({
+          status: 'ALREADY_SUBMITTED',
+          order_status: 'ALREADY_SUBMITTED',
+          order_id: existingDoc.cashfree_order_id || '',
+          docId: lookupDocId,
+          registration: {
+            docId: lookupDocId,
+            registrationId: existingDoc.registrationId || lookupDocId,
+            fullName: existingDoc.fullName || '',
+            email: existingDoc.email || '',
+            whatsapp: existingDoc.whatsapp || '',
+            countryDial: existingDoc.countryDial || '+91',
+            category: existingDoc.category || '',
+            ageDivision: existingDoc.ageDivision || '',
+            amount: existingDoc.amount || 599,
+            status: 'SUBMITTED',
+          },
+        });
+      }
+
+      const paidDoc = existingDoc?.payment_status === 'PAID' ? existingDoc : null;
 
       if (paidDoc) {
         return NextResponse.json({
@@ -229,7 +251,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // 3. Fallback: lookup PAID registration in Firestore by email or phone (supports cross-device / cleared localStorage recovery)
+    // 3. Fallback: lookup PAID or SUBMITTED registration in Firestore by email or phone
     const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanPhoneDigits = String(phone || '').replace(/\D/g, '');
     if (cleanEmail || cleanPhoneDigits) {
@@ -260,14 +282,15 @@ export async function POST(req: Request) {
         );
       }
 
-      const snaps = await withTimeout(Promise.all(queries), 1500, []);
+      const snaps = await withTimeout(Promise.all(queries), 1800, []);
       const matchedSnap = snaps.find((s) => s && !s.empty);
       if (matchedSnap && !matchedSnap.empty) {
         const matchedDoc = matchedSnap.docs[0];
         const d = matchedDoc.data();
+        const isAlreadySubmitted = d.status === 'SUBMITTED';
         return NextResponse.json({
-          status: 'PAID',
-          order_status: 'PAID',
+          status: isAlreadySubmitted ? 'ALREADY_SUBMITTED' : 'PAID',
+          order_status: isAlreadySubmitted ? 'ALREADY_SUBMITTED' : 'PAID',
           order_id: d.cashfree_order_id || '',
           docId: matchedDoc.id,
           registration: {

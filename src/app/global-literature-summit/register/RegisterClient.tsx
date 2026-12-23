@@ -2,22 +2,51 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { load } from '@cashfreepayments/cashfree-js';
-import { doc, setDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
 import {
   rememberGlobalSummitOrderId,
   readRememberedGlobalSummitOrderIds,
   saveGlobalSummitDraftReg,
   readGlobalSummitDraftReg,
   clearGlobalSummitDraft,
+  saveGlobalSummitDraftEntries,
+  readGlobalSummitDraftEntries,
+  saveGlobalSummitSubmission,
+  readGlobalSummitSubmission,
   verifyGlobalSummitPaymentStatus,
   pollGlobalSummitPaymentStatus,
 } from '@/lib/globalSummitVerifyClient';
 
-const GLOBAL_SUMMIT_COLLECTION = 'global_literature_summit_2026';
 const SUMMIT_FEE_INR = 599;
+
+const LANGUAGES = [
+  'English',
+  'Hindi',
+  'Hinglish',
+  'Urdu',
+  'Punjabi',
+  'Bengali',
+  'Marathi',
+  'Gujarati',
+  'Tamil',
+  'Telugu',
+  'Malayalam',
+  'Kannada',
+  'Other',
+];
+
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).filter(Boolean).length;
+}
+
+function countLines(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0).length;
+}
 
 const CATEGORIES = [
   { id: 'Poetry, Quotes & Shayari', roman: 'I', label: 'Poetry, Quotes & Shayari' },
@@ -70,6 +99,7 @@ const COUNTRIES: CountryOption[] = [
 ];
 
 export default function RegisterClient() {
+  const router = useRouter();
   const searchParams = useSearchParams();
 
   const [fullName, setFullName] = useState('');
@@ -89,6 +119,17 @@ export default function RegisterClient() {
   const [submitStatus, setSubmitStatus] = useState<string>('');
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
   const [cashfree, setCashfree] = useState<Awaited<ReturnType<typeof load>> | null>(null);
+
+  // Submission Portal state (Minimum 1 entry required, Entry 2 optional)
+  const [entry1Title, setEntry1Title] = useState('');
+  const [entry1Language, setEntry1Language] = useState('English');
+  const [entry1Content, setEntry1Content] = useState('');
+  const [includeEntry2, setIncludeEntry2] = useState(false);
+  const [entry2Title, setEntry2Title] = useState('');
+  const [entry2Language, setEntry2Language] = useState('English');
+  const [entry2Content, setEntry2Content] = useState('');
+  const [isSubmittingEntry, setIsSubmittingEntry] = useState(false);
+  const [entryError, setEntryError] = useState<string | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -173,9 +214,41 @@ export default function RegisterClient() {
     };
 
     const runRecoveryCheck = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const previewPaid = params.get('preview_paid');
+
+      // Preview mode helper to inspect the Submission Portal directly
+      if (previewPaid === '1') {
+        setSubmittedFolio((prev) => prev || 'GLS-2026-582914');
+        setRegistrationId((prev) => prev || 'GLS-2026-582914');
+        setDocId((prev) => prev || 'GLS-2026-582914');
+        setFullName((prev) => prev || 'Aarav Sharma');
+        setEmail((prev) => prev || 'writer@inkfetish.in');
+        setPhone((prev) => prev || '9876543210');
+        return;
+      }
+
+      // If this writer ALREADY submitted their work on this browser, send them straight to Thank You
+      const existingSubmission = readGlobalSummitSubmission();
+      if (existingSubmission && existingSubmission.registrationId) {
+        router.replace('/global-literature-summit/thank-you');
+        return;
+      }
+
+      // Restore any in-progress typed entries so copy-pasting never loses text
+      const savedEntries = readGlobalSummitDraftEntries();
+      if (savedEntries) {
+        if (savedEntries.entry1Title) setEntry1Title(savedEntries.entry1Title);
+        if (savedEntries.entry1Language) setEntry1Language(savedEntries.entry1Language);
+        if (savedEntries.entry1Content) setEntry1Content(savedEntries.entry1Content);
+        if (savedEntries.includeEntry2) setIncludeEntry2(true);
+        if (savedEntries.entry2Title) setEntry2Title(savedEntries.entry2Title);
+        if (savedEntries.entry2Language) setEntry2Language(savedEntries.entry2Language);
+        if (savedEntries.entry2Content) setEntry2Content(savedEntries.entry2Content);
+      }
+
       const savedDraft = readGlobalSummitDraftReg();
       const savedOrderIds = readRememberedGlobalSummitOrderIds();
-      const params = new URLSearchParams(window.location.search);
       const urlOrderId = params.get('order_id') || '';
       const urlRegId = params.get('reg_id') || '';
 
@@ -243,6 +316,12 @@ export default function RegisterClient() {
           phone: savedDraft?.phone,
         });
         setIsCheckingPayment(false);
+
+        if (verified.status === 'ALREADY_SUBMITTED') {
+          clearGlobalSummitDraft();
+          router.replace('/global-literature-summit/thank-you');
+          return;
+        }
 
         if (verified.paid) {
           const reg = verified.registration;
@@ -325,7 +404,134 @@ export default function RegisterClient() {
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, []);
+  }, [router]);
+
+  // Auto-save typed writing entries in localStorage while filling out the Submission Portal
+  useEffect(() => {
+    if (!submittedFolio) return;
+    saveGlobalSummitDraftEntries({
+      entry1Title,
+      entry1Language,
+      entry1Content,
+      includeEntry2,
+      entry2Title,
+      entry2Language,
+      entry2Content,
+    });
+  }, [
+    submittedFolio,
+    entry1Title,
+    entry1Language,
+    entry1Content,
+    includeEntry2,
+    entry2Title,
+    entry2Language,
+    entry2Content,
+  ]);
+
+  const handleSubmissionSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEntryError(null);
+
+    const cleanName = fullName.trim();
+    const cleanTitle1 = entry1Title.trim();
+    const cleanContent1 = entry1Content.trim();
+    const cleanTitle2 = includeEntry2 ? entry2Title.trim() : '';
+    const cleanContent2 = includeEntry2 ? entry2Content.trim() : '';
+
+    if (!cleanName) {
+      setEntryError('Please enter your author name.');
+      return;
+    }
+
+    if (!cleanTitle1) {
+      setEntryError('Please enter a title for Entry 1.');
+      return;
+    }
+
+    if (!cleanContent1) {
+      setEntryError('Please paste or write your Entry 1 content before submitting.');
+      return;
+    }
+
+    const hasAnyEntry2 = Boolean(cleanTitle2 || cleanContent2);
+    if (hasAnyEntry2 && (!cleanTitle2 || !cleanContent2)) {
+      setEntryError(
+        'Please complete both the title and content for Entry 2, or remove Entry 2 to submit only Entry 1.'
+      );
+      return;
+    }
+
+    const finalRegId = registrationId || submittedFolio || docId;
+    const finalDocId = docId || finalRegId;
+    const entry1Words = countWords(cleanContent1);
+    const entry1Lines = countLines(cleanContent1);
+    const entry2Words = hasAnyEntry2 ? countWords(cleanContent2) : 0;
+    const entry2Lines = hasAnyEntry2 ? countLines(cleanContent2) : 0;
+
+    setIsSubmittingEntry(true);
+    try {
+      const res = await fetch('/api/global-literature-summit/submit-entry', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          docId: finalDocId,
+          registrationId: finalRegId,
+          paidOrderId,
+          fullName: cleanName,
+          email: email.trim().toLowerCase(),
+          whatsapp: `${country.dial} ${phone}`.trim(),
+          countryDial: country.dial,
+          category,
+          ageDivision,
+          entry1Title: cleanTitle1,
+          entry1Content: cleanContent1,
+          entry1Language,
+          entry1WordCount: entry1Words,
+          entry1LineCount: entry1Lines,
+          entry2Title: cleanTitle2,
+          entry2Content: cleanContent2,
+          entry2Language: hasAnyEntry2 ? entry2Language : '',
+          entry2WordCount: entry2Words,
+          entry2LineCount: entry2Lines,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Could not submit your entry. Please try again.');
+      }
+
+      // Save permanent submission receipt in localStorage so revisiting redirects straight to Thank You
+      saveGlobalSummitSubmission({
+        docId: data.docId || finalDocId,
+        registrationId: data.registrationId || finalRegId,
+        paidOrderId: paidOrderId || undefined,
+        fullName: cleanName,
+        email: email.trim().toLowerCase(),
+        whatsapp: `${country.dial} ${phone}`.trim(),
+        countryDial: country.dial,
+        category,
+        ageDivision,
+        entriesSubmitted: hasAnyEntry2 ? 2 : 1,
+        entry1Title: cleanTitle1,
+        entry1Language,
+        entry1WordCount: entry1Words,
+        entry2Title: hasAnyEntry2 ? cleanTitle2 : undefined,
+        entry2Language: hasAnyEntry2 ? entry2Language : undefined,
+        entry2WordCount: hasAnyEntry2 ? entry2Words : undefined,
+        submittedAtIso: data.submittedAtIso || new Date().toISOString(),
+      });
+      clearGlobalSummitDraft();
+
+      router.replace('/global-literature-summit/thank-you');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Unable to submit right now. Please try again.';
+      setEntryError(msg);
+      setIsSubmittingEntry(false);
+    }
+  };
 
   useEffect(() => {
     const catParam = searchParams.get('category');
@@ -507,28 +713,6 @@ export default function RegisterClient() {
       paymentStatus: 'PENDING',
     });
 
-    // 1b. Non-blocking pre-save in Firestore
-    void setDoc(
-      doc(db, GLOBAL_SUMMIT_COLLECTION, targetDocId),
-      {
-        registrationId: regCode,
-        docId: targetDocId,
-        fullName: cleanName,
-        email: cleanEmail,
-        whatsapp: `${country.dial} ${cleanPhone}`.trim(),
-        rawPhone: cleanPhone,
-        countryCode: country.code,
-        countryDial: country.dial,
-        category,
-        ageDivision,
-        entriesAllowed: 2,
-        amount: SUMMIT_FEE_INR,
-        contestName: 'The Annual Global Literature Summit 2026',
-        updated_at: new Date().toISOString(),
-      },
-      { merge: true }
-    ).catch(() => {});
-
     try {
       // 2. Load Cashfree SDK and create server-side order in parallel
       const defaultMode = (process.env.NEXT_PUBLIC_CASHFREE_MODE || 'production') as
@@ -565,8 +749,13 @@ export default function RegisterClient() {
       setDocId(nextDocId);
       setRegistrationId(nextRegCode);
 
-      // If server confirms this folio is already PAID, unlock immediately without double-charging
+      // If server confirms this folio is already PAID, unlock Submission Portal (or redirect to Thank You if already submitted)
       if (orderData.already_paid) {
+        if (orderData.already_submitted) {
+          clearGlobalSummitDraft();
+          router.replace('/global-literature-summit/thank-you');
+          return;
+        }
         unlockPaidRegistration({
           regId: nextRegCode,
           targetDocId: nextDocId,
@@ -596,7 +785,7 @@ export default function RegisterClient() {
         throw new Error('Payment gateway could not be initialized. Please refresh and try again.');
       }
 
-      // 3. Remember order_id in localStorage + Firestore BEFORE launching modal
+      // 3. Remember order_id in localStorage BEFORE launching modal
       rememberGlobalSummitOrderId(orderData.order_id);
       saveGlobalSummitDraftReg({
         docId: nextDocId,
@@ -611,16 +800,6 @@ export default function RegisterClient() {
         amount: SUMMIT_FEE_INR,
         paymentStatus: 'PENDING',
       });
-
-      void setDoc(
-        doc(db, GLOBAL_SUMMIT_COLLECTION, nextDocId),
-        {
-          cashfree_order_id: orderData.order_id,
-          cashfree_order_ids: arrayUnion(orderData.order_id),
-          updated_at: new Date().toISOString(),
-        },
-        { merge: true }
-      ).catch(() => {});
 
       // 4. Launch Cashfree Checkout Modal (with automatic _self redirect fallback for in-app browsers)
       let result: { error?: unknown; redirect?: boolean; paymentDetails?: unknown } | undefined;
@@ -651,17 +830,6 @@ export default function RegisterClient() {
         });
 
         if (quickCheck.paid) {
-          void setDoc(
-            doc(db, GLOBAL_SUMMIT_COLLECTION, nextDocId),
-            {
-              payment_status: 'PAID',
-              status: 'REGISTERED_PAID',
-              cashfree_order_id: quickCheck.orderId || orderData.order_id,
-              paidAt: serverTimestamp(),
-            },
-            { merge: true }
-          ).catch(() => {});
-
           unlockPaidRegistration({
             regId: nextRegCode,
             targetDocId: nextDocId,
@@ -699,17 +867,6 @@ export default function RegisterClient() {
       });
 
       if (verified.paid) {
-        void setDoc(
-          doc(db, GLOBAL_SUMMIT_COLLECTION, nextDocId),
-          {
-            payment_status: 'PAID',
-            status: 'REGISTERED_PAID',
-            cashfree_order_id: verified.orderId || orderData.order_id,
-            paidAt: serverTimestamp(),
-          },
-          { merge: true }
-        ).catch(() => {});
-
         unlockPaidRegistration({
           regId: nextRegCode,
           targetDocId: nextDocId,
@@ -776,9 +933,9 @@ export default function RegisterClient() {
         className="relative mx-auto w-full max-w-[680px] min-h-screen md:min-h-0 text-[#EFE0BE] shadow-[0_0_100px_rgba(0,0,0,0.92)]"
         style={{ backgroundColor: '#110507' }}
       >
-        {/* ── VISUAL HERO HEADER (Compact on mobile so form sits right above the fold) ── */}
+        {/* ── COMPACT HERO HEADER (Puts the form immediately above the fold) ── */}
         <header className="relative bg-[#110507]">
-          <div className="relative w-full h-[130px] sm:h-[195px] overflow-hidden">
+          <div className="relative w-full h-[96px] sm:h-[145px] overflow-hidden">
             <div
               className="absolute inset-0"
               style={{
@@ -837,7 +994,7 @@ export default function RegisterClient() {
                   alt="ink.fetish logo"
                   className="w-5 h-5 rounded-full object-cover ring-1 ring-[#E8C47A]/80"
                 />
-                <span className="text-[10px] sm:text-[11px] font-medium text-[#FFF2CE]">
+                <span className="text-[11.5px] sm:text-[11px] font-medium text-[#FFF2CE]">
                   An Initiative by <span className="text-[#F5D690]">ink.fetish</span>
                 </span>
               </div>
@@ -845,8 +1002,8 @@ export default function RegisterClient() {
           </div>
 
           {/* Official Transparent 3D Gold Summit Logo Floating Over Dissolve */}
-          <div className="relative z-10 -mt-11 sm:-mt-14 px-5 sm:px-10 text-center">
-            <div className="mx-auto w-full max-w-[235px] sm:max-w-[340px]">
+          <div className="relative z-10 -mt-9 sm:-mt-12 px-5 sm:px-10 text-center">
+            <div className="mx-auto w-full max-w-[195px] sm:max-w-[270px]">
               <img
                 src="/images/gls/summit-logo-2026.webp"
                 alt="The Annual Global Literature Summit 2026"
@@ -856,136 +1013,294 @@ export default function RegisterClient() {
           </div>
         </header>
 
-        {/* ── SIMPLE FROSTED GLASSMORPHISM REGISTRATION CARD ── */}
-        <section className="relative px-3.5 sm:px-9 pt-4 pb-[max(2.25rem,env(safe-area-inset-bottom))]">
-          {/* Soft ambient crimson & gold glow orbs behind the glass card */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-6 left-1/4 w-64 h-64 rounded-full bg-[#9E0E1F]/30 blur-[90px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-10 right-1/6 w-56 h-56 rounded-full bg-[#D4A048]/15 blur-[85px]"
-          />
+        {/* ── CLEAN, FOCUSED REGISTRATION CARD ── */}
+        <section className="relative px-3.5 sm:px-9 pt-2.5 pb-[max(2.25rem,env(safe-area-inset-bottom))]">
 
           {submittedFolio ? (
-            /* Wax-Sealed Glass Confirmation Card */
-            <div className="relative rounded-[4px] border border-[#E8C47A]/22 bg-white/[0.045] backdrop-blur-xl p-7 sm:p-10 text-center shadow-[inset_0_1px_0_rgba(255,244,210,0.14),0_24px_64px_rgba(0,0,0,0.72)]">
-              <div className="relative z-10">
-                <div className="mx-auto w-14 h-14 rounded-full bg-[#7A0B16]/90 border border-[#F0CE87]/60 text-[#FFF4CE] flex items-center justify-center text-xl shadow-[0_0_26px_rgba(122,11,22,0.85)]">
-                  ✦
-                </div>
-                <p
-                  className="mt-4 text-[10.5px] uppercase tracking-[0.24em] text-[#E3B96A]"
-                  style={{ fontFamily: 'var(--font-cinzel), serif' }}
-                >
-                  Payment Verified · Registration Sealed
-                </p>
-                <p
-                  className="mt-1 text-[28px] sm:text-[32px] leading-[1.2] py-0.5 bg-gradient-to-b from-[#FFF4CE] via-[#E8BE6E] to-[#B07A28] bg-clip-text text-transparent font-semibold tracking-[0.06em]"
-                  style={{ fontFamily: 'var(--font-cinzel), serif' }}
-                >
-                  {submittedFolio}
-                </p>
-                <p
-                  className="mt-1 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#6E0B15]/75 border border-[#E8C47A]/45 text-[10.5px] font-semibold text-[#FFE8A8]"
+            /* ── OFFICIAL 2-ENTRY SUBMISSION PORTAL (Unlocked Immediately After Verified Payment) ── */
+            <div>
+              {/* Verified Payment Pill Above Portal */}
+              <div className="mb-2.5 text-center">
+                <span
+                  className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border border-[#E8C47A]/50 bg-[#5E0912]/80 text-[11px] font-semibold text-[#FFE8A8]"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
-                  <span>₹{SUMMIT_FEE_INR} Paid · 2 Entries Unlocked</span>
-                  {paidOrderId && (
-                    <span className="text-[#DFC89F]/80 font-normal">· {paidOrderId}</span>
+                  <span>✓ Payment Verified · ₹{SUMMIT_FEE_INR} Paid</span>
+                  <span aria-hidden="true" className="text-[#E8C47A]">·</span>
+                  <span>{submittedFolio}</span>
+                </span>
+              </div>
+
+              <div className="relative rounded-[6px] border border-[#E8C47A]/28 bg-[#180509]/94 backdrop-blur-xl p-4 sm:p-6 shadow-[0_18px_50px_rgba(0,0,0,0.68)]">
+                {/* Portal Header */}
+                <div className="text-center pb-3.5 border-b border-[#E8C47A]/18">
+                  <h1
+                    className="text-[22px] sm:text-[26px] leading-[1.2] font-semibold text-[#FFF6DF]"
+                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                  >
+                    Submit Your Writing
+                  </h1>
+                  <p
+                    className="mt-1 text-[12.5px] sm:text-[13px] text-[#EFE0C2]"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
+                  >
+                    Submit <strong className="text-[#FFE8A8]">1 or 2 entries</strong> under{' '}
+                    <strong className="text-[#FFF6DF]">{category}</strong> ({ageDivision})
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={handleSubmissionSubmit}
+                  className="mt-4 space-y-4"
+                  noValidate
+                  style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
+                >
+                  {/* Author Name */}
+                  <div>
+                    <label
+                      htmlFor="sub-author-name"
+                      className="block text-[12.5px] font-semibold text-[#F5DFB0] mb-1.5"
+                    >
+                      Author Name (for Certificate &amp; Anthology) <span className="text-[#E8C47A]">*</span>
+                    </label>
+                    <input
+                      id="sub-author-name"
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Your name as it should appear in the book"
+                      className="w-full min-h-[44px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2 text-[15px] text-[#FFF8E4] placeholder:text-[#9E8562] focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all"
+                    />
+                  </div>
+
+                  {/* ── ENTRY 1 (REQUIRED) ── */}
+                  <div className="rounded-[5px] border border-[#E8C47A]/25 bg-[#120407]/85 p-3.5 sm:p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#E8C47A]/15 pb-2">
+                      <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#FFE8A8]">
+                        Entry 1 · Required
+                      </span>
+                      <span className="text-[11px] text-[#C8A874]">
+                        {countWords(entry1Content)} words · {countLines(entry1Content)} lines
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label
+                          htmlFor="entry1-title"
+                          className="block text-[12px] font-semibold text-[#F5DFB0] mb-1"
+                        >
+                          Entry 1 Title <span className="text-[#E8C47A]">*</span>
+                        </label>
+                        <input
+                          id="entry1-title"
+                          type="text"
+                          required
+                          value={entry1Title}
+                          onChange={(e) => setEntry1Title(e.target.value)}
+                          placeholder="Title of your poem, story, quote or piece"
+                          className="w-full min-h-[44px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2 text-[14.5px] text-[#FFF8E4] placeholder:text-[#9E8562] focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all"
+                        />
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="entry1-lang"
+                          className="block text-[12px] font-semibold text-[#F5DFB0] mb-1"
+                        >
+                          Language
+                        </label>
+                        <select
+                          id="entry1-lang"
+                          value={entry1Language}
+                          onChange={(e) => setEntry1Language(e.target.value)}
+                          className="w-full min-h-[44px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3 py-2 text-[14px] text-[#FFF8E4] focus:outline-none focus:border-[#F0CE87] transition-all"
+                        >
+                          {LANGUAGES.map((lang) => (
+                            <option key={lang} value={lang} className="bg-[#160508] text-[#FFF8E4]">
+                              {lang}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="entry1-content"
+                        className="block text-[12px] font-semibold text-[#F5DFB0] mb-1"
+                      >
+                        Entry 1 Writing Content <span className="text-[#E8C47A]">*</span>
+                      </label>
+                      <textarea
+                        id="entry1-content"
+                        required
+                        rows={7}
+                        value={entry1Content}
+                        onChange={(e) => setEntry1Content(e.target.value)}
+                        placeholder="Write or paste your Entry 1 here..."
+                        className="w-full rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2.5 text-[14.5px] leading-[1.6] text-[#FFF8E4] placeholder:text-[#9E8562] focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all resize-y"
+                      />
+                    </div>
+                  </div>
+
+                  {/* ── ENTRY 2 (OPTIONAL — INCLUDED FREE IN ₹599) ── */}
+                  {!includeEntry2 ? (
+                    <button
+                      type="button"
+                      onClick={() => setIncludeEntry2(true)}
+                      className="w-full rounded-[5px] border border-dashed border-[#E8C47A]/45 bg-[#2A060C]/45 hover:bg-[#4A060E]/60 hover:border-[#F0CE87]/80 px-4 py-3 text-center transition-all cursor-pointer"
+                    >
+                      <span className="block text-[13px] font-semibold text-[#FFE8A8]">
+                        + Add Second Entry (Optional · Included Free)
+                      </span>
+                      <span className="block mt-0.5 text-[11.5px] text-[#DFC89F]">
+                        You can submit 1 entry now, or add a 2nd write-up to double your winning chances.
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="rounded-[5px] border border-[#E8C47A]/35 bg-[#120407]/85 p-3.5 sm:p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2 border-b border-[#E8C47A]/15 pb-2">
+                        <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#FFE8A8]">
+                          Entry 2 · Optional
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="text-[11px] text-[#C8A874]">
+                            {countWords(entry2Content)} words · {countLines(entry2Content)} lines
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIncludeEntry2(false);
+                              setEntry2Title('');
+                              setEntry2Content('');
+                              setEntryError(null);
+                            }}
+                            className="text-[11.5px] font-semibold text-[#F28B82] hover:underline cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="sm:col-span-2">
+                          <label
+                            htmlFor="entry2-title"
+                            className="block text-[12px] font-semibold text-[#F5DFB0] mb-1"
+                          >
+                            Entry 2 Title
+                          </label>
+                          <input
+                            id="entry2-title"
+                            type="text"
+                            value={entry2Title}
+                            onChange={(e) => setEntry2Title(e.target.value)}
+                            placeholder="Title of your second piece"
+                            className="w-full min-h-[44px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2 text-[14.5px] text-[#FFF8E4] placeholder:text-[#9E8562] focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="entry2-lang"
+                            className="block text-[12px] font-semibold text-[#F5DFB0] mb-1"
+                          >
+                            Language
+                          </label>
+                          <select
+                            id="entry2-lang"
+                            value={entry2Language}
+                            onChange={(e) => setEntry2Language(e.target.value)}
+                            className="w-full min-h-[44px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3 py-2 text-[14px] text-[#FFF8E4] focus:outline-none focus:border-[#F0CE87] transition-all"
+                          >
+                            {LANGUAGES.map((lang) => (
+                              <option key={lang} value={lang} className="bg-[#160508] text-[#FFF8E4]">
+                                {lang}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="entry2-content"
+                          className="block text-[12px] font-semibold text-[#F5DFB0] mb-1"
+                        >
+                          Entry 2 Writing Content
+                        </label>
+                        <textarea
+                          id="entry2-content"
+                          rows={6}
+                          value={entry2Content}
+                          onChange={(e) => setEntry2Content(e.target.value)}
+                          placeholder="Write or paste your Entry 2 here..."
+                          className="w-full rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2.5 text-[14.5px] leading-[1.6] text-[#FFF8E4] placeholder:text-[#9E8562] focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all resize-y"
+                        />
+                      </div>
+                    </div>
                   )}
-                </p>
-                <p className="mt-3 text-[15px] sm:text-[16px] leading-[1.6] text-[#DFC89F] max-w-[420px] mx-auto">
-                  Thank you, <strong className="text-[#FFF2CE] font-medium">{fullName}</strong>.
-                  Your seat under <strong className="text-[#FFF2CE] font-medium">{category}</strong>{' '}
-                  (<span className="italic text-[#F0CE87]">{ageDivision}</span>) is confirmed.
-                </p>
 
-                {/* Instant Maintenance Notice for Submission Portal */}
-                <div
-                  className="mt-4 mx-auto max-w-[440px] rounded-[4px] border border-[#E8C47A]/40 bg-[#4A060E]/55 px-4 py-3 text-center"
-                  style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
-                >
-                  <p className="text-[11px] sm:text-[12px] font-bold uppercase tracking-[0.14em] text-[#FFE8A8]">
-                    ✦ Submission Portal Notice ✦
-                  </p>
-                  <p className="mt-1 text-[12px] sm:text-[13px] leading-[1.5] text-[#FFF4DC]">
-                    Our Submission Portal is currently under instant maintenance and{' '}
-                    <strong className="text-[#FFE8A8]">will be live by 11:00 PM</strong>.
-                  </p>
-                  <p className="mt-1 text-[11px] text-[#DFC89F]">
-                    Your registration &amp; 2-entry pass are 100% secured. We&rsquo;ll also share
-                    your direct submission link on{' '}
-                    <span className="text-[#FFF2CE]">
-                      {country.dial} {phone}
-                    </span>{' '}
-                    &amp;{' '}
-                    <span className="underline decoration-[#C89B54]/70 break-all">{email}</span>.
-                  </p>
-                </div>
+                  {entryError && (
+                    <p
+                      role="alert"
+                      className="rounded-[4px] border border-[#F28B82]/40 bg-[#4A060E]/70 px-3.5 py-2 text-[13px] text-[#FFB4AB] text-center"
+                    >
+                      {entryError}
+                    </p>
+                  )}
 
-                <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <Link
-                    href="/global-literature-summit"
-                    className="w-full sm:w-auto rounded-[4px] inline-flex items-center justify-center px-7 py-3 min-h-[46px] bg-gradient-to-r from-[#B98537] via-[#E8C272] to-[#BD893A] text-[#140406] font-semibold text-[11.5px] uppercase tracking-[0.2em]"
-                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
-                  >
-                    Return to Summit
-                  </Link>
+                  {/* Submit Button */}
                   <button
-                    type="button"
-                    onClick={() => {
-                      clearGlobalSummitDraft();
-                      setSubmittedFolio(null);
-                      setPaidOrderId('');
-                      setRegistrationId('');
-                      setDocId('');
-                      setFullName('');
-                      setEmail('');
-                      setPhone('');
-                    }}
-                    className="w-full sm:w-auto rounded-[4px] inline-flex items-center justify-center px-5 py-3 min-h-[46px] text-[11px] uppercase tracking-[0.18em] border border-[#E8C47A]/25 bg-white/[0.03] text-[#F0CE87] hover:bg-white/[0.08] transition-colors cursor-pointer"
-                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                    type="submit"
+                    disabled={isSubmittingEntry}
+                    className="relative overflow-hidden w-full rounded-[5px] inline-flex items-center justify-center gap-2 py-3.5 min-h-[48px] bg-gradient-to-r from-[#B88334] via-[#F2CE7C] to-[#BC8738] text-[#140406] font-extrabold text-[14px] tracking-[0.03em] shadow-[inset_0_1px_0_rgba(255,252,240,0.65),0_10px_28px_rgba(212,162,76,0.38)] hover:brightness-105 active:scale-[0.99] disabled:opacity-65 disabled:cursor-not-allowed transition-all cursor-pointer"
                   >
-                    Register Another
+                    <span
+                      aria-hidden="true"
+                      className="gls-reg-cta-shine pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+                    />
+                    <span className="relative z-10">
+                      {isSubmittingEntry
+                        ? 'Submitting Your Writing...'
+                        : includeEntry2 && (entry2Title.trim() || entry2Content.trim())
+                        ? 'Submit Both Entries & Complete'
+                        : 'Submit Entry & Complete'}
+                    </span>
+                    {!isSubmittingEntry && (
+                      <span aria-hidden="true" className="relative z-10">
+                        →
+                      </span>
+                    )}
                   </button>
-                </div>
+                </form>
               </div>
             </div>
           ) : (
             <div>
-              {/* Simple Editorial Writer Pass Crest Above Form */}
-              <div className="mb-3.5 sm:mb-4 flex items-center justify-center gap-2.5 sm:gap-3">
+              {/* Minimal Writer Pass Eyebrow Above Form */}
+              <div className="mb-2.5 text-center">
                 <span
-                  aria-hidden="true"
-                  className="h-[1px] w-8 sm:w-12 bg-gradient-to-r from-transparent to-[#E8C47A]/60"
-                />
-                <span
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full border border-[#E8C47A]/45 bg-[#2A060C]/75 backdrop-blur-md text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.24em] text-[#F5D894] shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
-                  style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                  className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full border border-[#E8C47A]/35 bg-[#24060B]/80 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#F5D894]"
+                  style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
-                  <span aria-hidden="true" className="text-[#E8C47A]">✦</span>
-                  <span>Writer Pass · 2026 Edition</span>
-                  <span aria-hidden="true" className="text-[#E8C47A]">✦</span>
+                  ✦ Writer Pass · 2026 Edition ✦
                 </span>
-                <span
-                  aria-hidden="true"
-                  className="h-[1px] w-8 sm:w-12 bg-gradient-to-l from-transparent to-[#E8C47A]/60"
-                />
               </div>
 
-              <div className="relative rounded-[4px] border border-[#E8C47A]/20 bg-white/[0.04] backdrop-blur-xl p-4 sm:p-7 shadow-[inset_0_1px_0_rgba(255,244,210,0.14),0_24px_70px_rgba(0,0,0,0.68)]">
+              <div className="relative rounded-[6px] border border-[#E8C47A]/25 bg-[#180509]/92 backdrop-blur-xl p-4 sm:p-6 shadow-[0_18px_50px_rgba(0,0,0,0.65)]">
               {/* Form Header */}
-              <div className="relative z-10 text-center pb-3.5 border-b border-[#E8C47A]/15">
+              <div className="relative z-10 text-center pb-3 border-b border-[#E8C47A]/15">
                 <h1
-                  className="text-[22px] sm:text-[30px] leading-[1.18] py-0.5 bg-gradient-to-b from-[#FFF6D6] via-[#EBC577] to-[#B07A28] bg-clip-text text-transparent font-normal"
+                  className="text-[22px] sm:text-[26px] leading-[1.2] font-semibold text-[#FFF6DF]"
                   style={{ fontFamily: 'var(--font-cinzel), serif' }}
                 >
                   Registration Form
                 </h1>
                 <p
-                  className="mt-1 text-[11px] sm:text-[12px] text-[#DFC89F]/90"
+                  className="mt-1 text-[13px] text-[#E8C47A] font-medium"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   ₹599 Joining Fee · 2 Entries / Submissions
@@ -994,13 +1309,13 @@ export default function RegisterClient() {
 
               <form
                 onSubmit={handleSubmit}
-                className="relative z-10 mt-4 space-y-3.5 sm:space-y-4"
+                className="relative z-10 mt-4 space-y-3.5"
                 noValidate
               >
                 {isCheckingPayment && (
                   <div
                     role="status"
-                    className="rounded-[4px] border border-[#E8C47A]/40 bg-[#4A060E]/60 px-3.5 py-2.5 text-center text-[11.5px] text-[#FFE8A8]"
+                    className="rounded-[4px] border border-[#E8C47A]/40 bg-[#4A060E]/60 px-3.5 py-2.5 text-center text-[13px] text-[#FFE8A8]"
                     style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
                     ✦ Checking your payment status with Cashfree...
@@ -1010,80 +1325,58 @@ export default function RegisterClient() {
                 <div>
                   <label
                     htmlFor="reg-name"
-                    className="block text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#EBC577] mb-1"
-                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                    className="block text-[12.5px] font-semibold text-[#F5DFB0] mb-1.5"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
-                    Full Name *
+                    Full Name <span className="text-[#E8C47A]">*</span>
                   </label>
-                  <div className="relative">
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#E3B96A]/65"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-4 h-4">
-                        <circle cx="12" cy="8" r="3.5" />
-                        <path d="M5 19.5 C5.8 16, 18.2 16, 19 19.5" />
-                      </svg>
-                    </span>
-                    <input
-                      id="reg-name"
-                      type="text"
-                      autoComplete="name"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="Enter your full name"
-                      className="w-full min-h-[42px] sm:min-h-[46px] rounded-[4px] bg-black/35 backdrop-blur-md border border-[#E8C47A]/20 pl-10 pr-3.5 py-2 text-[15px] sm:text-[14.5px] text-[#FFF6DE] placeholder:text-[#9E8562] hover:border-[#E8C47A]/38 focus:outline-none focus:bg-black/50 focus:border-[#F0CE87]/75 focus:ring-2 focus:ring-[#E8C47A]/15 transition-all"
-                      style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
-                    />
-                  </div>
+                  <input
+                    id="reg-name"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Enter your full name"
+                    className="w-full min-h-[46px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2.5 text-[15px] text-[#FFF8E4] placeholder:text-[#9E8562] hover:border-[#E8C47A]/50 focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
+                  />
                 </div>
 
                 {/* 2. Email Address */}
                 <div>
                   <label
                     htmlFor="reg-email"
-                    className="block text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#EBC577] mb-1"
-                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                    className="block text-[12.5px] font-semibold text-[#F5DFB0] mb-1.5"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
-                    Email Address *
+                    Email Address <span className="text-[#E8C47A]">*</span>
                   </label>
-                  <div className="relative">
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#E3B96A]/65"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-4 h-4">
-                        <rect x="3" y="5" width="18" height="14" rx="2" />
-                        <path d="M4 7l8 6 8-6" />
-                      </svg>
-                    </span>
-                    <input
-                      id="reg-email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full min-h-[42px] sm:min-h-[46px] rounded-[4px] bg-black/35 backdrop-blur-md border border-[#E8C47A]/20 pl-10 pr-3.5 py-2 text-[15px] sm:text-[14.5px] text-[#FFF6DE] placeholder:text-[#9E8562] hover:border-[#E8C47A]/38 focus:outline-none focus:bg-black/50 focus:border-[#F0CE87]/75 focus:ring-2 focus:ring-[#E8C47A]/15 transition-all"
-                      style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
-                    />
-                  </div>
+                  <input
+                    id="reg-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full min-h-[46px] rounded-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2.5 text-[15px] text-[#FFF8E4] placeholder:text-[#9E8562] hover:border-[#E8C47A]/50 focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
+                  />
                 </div>
 
-                {/* 3. Phone / WhatsApp with Real Country Selector (Pre-filled India +91 · 10-digit cap for IN, unlimited for other countries) */}
+                {/* 3. Phone / WhatsApp with Real Country Selector */}
                 <div ref={dropdownRef} className="relative z-50">
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="reg-phone"
-                      className="block text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#EBC577]"
-                      style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                      className="block text-[12.5px] font-semibold text-[#F5DFB0]"
+                      style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                     >
-                      Phone / WhatsApp *
+                      Phone / WhatsApp <span className="text-[#E8C47A]">*</span>
                     </label>
                     <span
-                      className="text-[10px] text-[#C8A874]"
+                      className="text-[11.5px] text-[#C8A874]"
                       style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                     >
                       {country.code === 'IN' ? `${phone.length}/10 digits` : 'International'}
@@ -1097,11 +1390,11 @@ export default function RegisterClient() {
                       onClick={() => setCountryOpen((prev) => !prev)}
                       aria-expanded={countryOpen}
                       aria-label="Select country dial code"
-                      className="shrink-0 min-h-[42px] sm:min-h-[46px] rounded-l-[4px] bg-black/45 backdrop-blur-md border border-r-0 border-[#E8C47A]/20 px-2.5 sm:px-3 flex items-center gap-1.5 text-[13px] text-[#FFF4DC] hover:bg-white/[0.06] hover:border-[#E8C47A]/40 focus:outline-none transition-all cursor-pointer"
+                      className="shrink-0 min-h-[46px] rounded-l-[5px] bg-[#140407] border border-r-0 border-[#E8C47A]/28 px-3 flex items-center gap-1.5 text-[13.5px] text-[#FFF4DC] hover:bg-white/[0.06] hover:border-[#E8C47A]/50 focus:outline-none transition-all cursor-pointer"
                       style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                     >
                       <span className="text-[15px] leading-none">{country.flag}</span>
-                      <span className="font-medium text-[#F5D894]">{country.dial}</span>
+                      <span className="font-semibold text-[#F5D894]">{country.dial}</span>
                       <svg
                         viewBox="0 0 20 20"
                         fill="currentColor"
@@ -1131,7 +1424,7 @@ export default function RegisterClient() {
                       placeholder={
                         country.code === 'IN' ? '9876543210' : 'Enter phone number'
                       }
-                      className="w-full min-h-[42px] sm:min-h-[46px] rounded-r-[4px] bg-black/35 backdrop-blur-md border border-[#E8C47A]/20 px-3 py-2 text-[15px] sm:text-[14.5px] text-[#FFF6DE] placeholder:text-[#9E8562] hover:border-[#E8C47A]/38 focus:outline-none focus:bg-black/50 focus:border-[#F0CE87]/75 focus:ring-2 focus:ring-[#E8C47A]/15 transition-all"
+                      className="w-full min-h-[46px] rounded-r-[5px] bg-[#0D0305] border border-[#E8C47A]/28 px-3.5 py-2.5 text-[15px] text-[#FFF8E4] placeholder:text-[#9E8562] hover:border-[#E8C47A]/50 focus:outline-none focus:border-[#F0CE87] focus:ring-2 focus:ring-[#E8C47A]/20 transition-all"
                       style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                     />
                   </div>
@@ -1190,15 +1483,15 @@ export default function RegisterClient() {
                   )}
                 </div>
 
-                {/* 4. Category — Compact Frosted Glass Crimson-Gold Pills */}
+                {/* 4. Category — Clean 1-Tap Options */}
                 <div>
                   <span
-                    className="block text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#EBC577] mb-1.5"
-                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                    className="block text-[12.5px] font-semibold text-[#F5DFB0] mb-1.5"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
-                    Category *
+                    Category <span className="text-[#E8C47A]">*</span>
                   </span>
-                  <div className="grid grid-cols-1 gap-1.5 sm:gap-2">
+                  <div className="grid grid-cols-1 gap-2">
                     {CATEGORIES.map((item) => {
                       const active = category === item.id;
                       return (
@@ -1206,34 +1499,22 @@ export default function RegisterClient() {
                           key={item.id}
                           type="button"
                           onClick={() => setCategory(item.id)}
-                          className={`w-full text-left rounded-[4px] px-3.5 py-2 min-h-[40px] sm:min-h-[44px] border backdrop-blur-md flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                          className={`w-full text-left rounded-[5px] px-3.5 py-2.5 min-h-[44px] border flex items-center justify-between gap-3 transition-all cursor-pointer ${
                             active
-                              ? 'bg-[#7A0B16]/55 border-[#F0CE87]/65 text-[#FFF6DC] shadow-[inset_0_1px_0_rgba(255,244,210,0.2),0_6px_16px_rgba(122,11,22,0.35)]'
-                              : 'bg-black/28 border-[#E8C47A]/16 text-[#DFC89F] hover:border-[#E8C47A]/38 hover:bg-white/[0.04]'
+                              ? 'bg-[#6E0B15]/70 border-[#F0CE87]/80 text-[#FFF8E4]'
+                              : 'bg-[#0D0305] border-[#E8C47A]/22 text-[#E8D5B3] hover:border-[#E8C47A]/45'
                           }`}
+                          style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                         >
-                          <div className="flex items-center gap-2.5">
-                            <span
-                              className={`text-[10.5px] font-semibold tracking-[0.12em] ${
-                                active ? 'text-[#FFE49E]' : 'text-[#C89B54]'
-                              }`}
-                              style={{ fontFamily: 'var(--font-cinzel), serif' }}
-                            >
-                              {item.roman}.
-                            </span>
-                            <span
-                              className="text-[15.5px] sm:text-[17px] font-medium"
-                              style={{ fontFamily: 'var(--font-cormorant), serif' }}
-                            >
-                              {item.label}
-                            </span>
-                          </div>
+                          <span className="text-[13.5px] sm:text-[14px] font-medium">
+                            {item.label}
+                          </span>
                           <span
                             aria-hidden="true"
-                            className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all ${
+                            className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center transition-all ${
                               active
-                                ? 'bg-[#F5D894] border-[#FFF6DE] shadow-[0_0_8px_rgba(245,216,148,0.7)]'
-                                : 'border-[#E8C47A]/35'
+                                ? 'bg-[#F5D894] border-[#FFF6DE]'
+                                : 'border-[#E8C47A]/40'
                             }`}
                           >
                             {active && (
@@ -1246,13 +1527,13 @@ export default function RegisterClient() {
                   </div>
                 </div>
 
-                {/* 5. Age Division — Compact Frosted Glass Tiles with Clear Age Ranges */}
+                {/* 5. Age Division — Clean 2-Column Toggle */}
                 <div>
                   <span
-                    className="block text-[9.5px] sm:text-[10.5px] font-semibold uppercase tracking-[0.18em] text-[#EBC577] mb-1.5"
-                    style={{ fontFamily: 'var(--font-cinzel), serif' }}
+                    className="block text-[12.5px] font-semibold text-[#F5DFB0] mb-1.5"
+                    style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                   >
-                    Age Division *
+                    Age Division <span className="text-[#E8C47A]">*</span>
                   </span>
                   <div className="grid grid-cols-2 gap-2.5">
                     {AGE_DIVISIONS.map((div) => {
@@ -1262,28 +1543,23 @@ export default function RegisterClient() {
                           key={div.id}
                           type="button"
                           onClick={() => setAgeDivision(div.id)}
-                          className={`relative rounded-[4px] px-3 py-2.5 border backdrop-blur-md flex flex-col items-center text-center transition-all cursor-pointer ${
+                          className={`rounded-[5px] px-3 py-2.5 border flex flex-col items-center text-center transition-all cursor-pointer ${
                             active
-                              ? 'bg-[#7A0B16]/55 border-[#F0CE87]/70 shadow-[inset_0_1px_0_rgba(255,244,210,0.22),0_6px_16px_rgba(122,11,22,0.38)]'
-                              : 'bg-black/28 border-[#E8C47A]/16 hover:border-[#E8C47A]/40 hover:bg-white/[0.04]'
+                              ? 'bg-[#6E0B15]/70 border-[#F0CE87]/80 text-[#FFF8E4]'
+                              : 'bg-[#0D0305] border-[#E8C47A]/22 text-[#E8D5B3] hover:border-[#E8C47A]/45'
                           }`}
+                          style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                         >
+                          <p className="text-[13.5px] sm:text-[14px] font-semibold leading-tight">
+                            {div.label}
+                          </p>
                           <span
-                            className={`inline-flex items-center px-2 py-[1px] rounded-full text-[9px] sm:text-[10px] font-semibold tracking-[0.06em] border ${
-                              active
-                                ? 'bg-[#E8C47A]/20 border-[#F5D894]/70 text-[#FFE8A8]'
-                                : 'bg-black/35 border-[#E8C47A]/25 text-[#D4BE9A]'
+                            className={`mt-1 text-[11.5px] font-medium ${
+                              active ? 'text-[#FFE8A8]' : 'text-[#C8A874]'
                             }`}
-                            style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                           >
                             {div.range}
                           </span>
-                          <p
-                            className="mt-1.5 text-[15.5px] sm:text-[18px] leading-[1.15] font-semibold text-[#FFF4DC]"
-                            style={{ fontFamily: 'var(--font-cormorant), serif' }}
-                          >
-                            {div.label}
-                          </p>
                         </button>
                       );
                     })}
@@ -1292,7 +1568,7 @@ export default function RegisterClient() {
 
                 {/* Instant Submission Reassurance Line */}
                 <p
-                  className="text-center text-[11.5px] sm:text-[12.5px] font-medium text-[#E8C47A] pt-0.5"
+                  className="text-center text-[13px] sm:text-[12.5px] font-medium text-[#E8C47A] pt-0.5"
                   style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                 >
                   ✦ Your submission form will open instantly after payment.
@@ -1337,7 +1613,7 @@ export default function RegisterClient() {
                       type="button"
                       onClick={handleManualVerifyPayment}
                       disabled={isSubmitting || isCheckingPayment}
-                      className="text-[11px] text-[#D7C29E] hover:text-[#FFE8A8] underline underline-offset-4 decoration-[#C89B54]/50 disabled:opacity-50 transition-colors cursor-pointer"
+                      className="text-[12.5px] text-[#D7C29E] hover:text-[#FFE8A8] underline underline-offset-4 decoration-[#C89B54]/50 disabled:opacity-50 transition-colors cursor-pointer"
                       style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
                     >
                       {isCheckingPayment
@@ -1353,7 +1629,7 @@ export default function RegisterClient() {
 
           {/* Compact Trust Strip Below Form */}
           <div
-            className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10.5px] sm:text-[11.5px] text-[#D4BE9A]"
+            className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] sm:text-[11.5px] text-[#D4BE9A]"
             style={{ fontFamily: '"Plus Jakarta Sans", Inter, sans-serif' }}
           >
             <span>✦ Trusted by 4,500+ Writers</span>

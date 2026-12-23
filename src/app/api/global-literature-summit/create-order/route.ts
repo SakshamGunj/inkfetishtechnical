@@ -1,5 +1,15 @@
 import { NextResponse } from 'next/server';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  setDoc,
+  serverTimestamp,
+  where,
+} from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { GLOBAL_SUMMIT_COLLECTION } from '@/lib/globalSummitPayment';
@@ -116,19 +126,57 @@ export async function POST(req: Request) {
       `GLS-2026-${Math.floor(100000 + Math.random() * 900000)}`;
     const finalDocId = String(docId || finalRegId).trim();
 
-    // Fast check: if this registration folio is already PAID in Firestore, avoid double-charging
+    // Fast check via Web SDK: if this registration folio (or same email/phone) is already PAID in Firestore, avoid double-charging
     try {
-      const existingSnap = await Promise.race([
-        getDoc(doc(db, GLOBAL_SUMMIT_COLLECTION, finalDocId)),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), 900)),
+      const colRef = collection(db, GLOBAL_SUMMIT_COLLECTION);
+      const [existingSnap, emailSnap, phoneSnap] = await Promise.race([
+        Promise.all([
+          getDoc(doc(db, GLOBAL_SUMMIT_COLLECTION, finalDocId)).catch(() => null),
+          cleanEmail
+            ? getDocs(
+                query(
+                  colRef,
+                  where('email', '==', cleanEmail),
+                  where('payment_status', '==', 'PAID'),
+                  limit(1)
+                )
+              ).catch(() => null)
+            : Promise.resolve(null),
+          rawDigits
+            ? getDocs(
+                query(
+                  colRef,
+                  where('rawPhone', '==', rawDigits),
+                  where('payment_status', '==', 'PAID'),
+                  limit(1)
+                )
+              ).catch(() => null)
+            : Promise.resolve(null),
+        ]),
+        new Promise<[null, null, null]>((resolve) =>
+          setTimeout(() => resolve([null, null, null]), 1200)
+        ),
       ]);
-      if (existingSnap && existingSnap.exists() && existingSnap.data()?.payment_status === 'PAID') {
-        const existingData = existingSnap.data();
+
+      const matchedPaidDoc =
+        (existingSnap && existingSnap.exists() && existingSnap.data()?.payment_status === 'PAID'
+          ? { id: existingSnap.id, data: existingSnap.data() }
+          : null) ||
+        (emailSnap && !emailSnap.empty
+          ? { id: emailSnap.docs[0].id, data: emailSnap.docs[0].data() }
+          : null) ||
+        (phoneSnap && !phoneSnap.empty
+          ? { id: phoneSnap.docs[0].id, data: phoneSnap.docs[0].data() }
+          : null);
+
+      if (matchedPaidDoc) {
+        const existingData = matchedPaidDoc.data;
         return NextResponse.json({
           already_paid: true,
+          already_submitted: existingData.status === 'SUBMITTED',
           order_id: existingData.cashfree_order_id || '',
-          docId: finalDocId,
-          registrationId: existingData.registrationId || finalRegId,
+          docId: matchedPaidDoc.id,
+          registrationId: existingData.registrationId || matchedPaidDoc.id,
           amount: existingData.amount || SUMMIT_JOINING_FEE_INR,
         });
       }
@@ -236,6 +284,7 @@ export async function POST(req: Request) {
       updated_at: new Date().toISOString(),
     };
 
+    // Save PENDING registration via Firebase Web SDK + non-blocking Admin SDK mirror
     void setDoc(
       doc(db, GLOBAL_SUMMIT_COLLECTION, finalDocId),
       { ...regRecord, createdAt: serverTimestamp() },

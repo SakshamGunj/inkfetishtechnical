@@ -181,6 +181,121 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ===============================================================
+    // The Annual Global Literature Summit 2026 Collection
+    // ===============================================================
+    // Assumed Data Model:
+    //   Collection: global_literature_summit_2026
+    //   Document ID: registrationId / docId (e.g., GLS-2026-XXXXXX) or orderId
+    //   Fields:
+    //     - registrationId, docId: string (optional on initial failure write, immutable once set, <= 100 chars)
+    //     - fullName: string (optional, <= 200 chars)
+    //     - email: string (optional, <= 254 chars)
+    //     - whatsapp: string (optional, <= 40 chars)
+    //     - rawPhone: string (optional, <= 30 chars)
+    //     - countryCode: string (optional, <= 10 chars)
+    //     - countryDial: string (optional, <= 15 chars)
+    //     - category, ageDivision: string (optional, <= 100 chars)
+    //     - contestName: string (optional, <= 150 chars)
+    //     - amount: number (optional, 0..100000)
+    //     - entriesAllowed: number (optional, 1..10)
+    //     - entriesSubmitted: number (optional, 0..10)
+    //     - entry1Title, entry2Title: string (optional, <= 300 chars)
+    //     - entry1Content, entry2Content: string (optional, <= 100000 chars)
+    //     - entry1Language, entry2Language: string (optional, <= 60 chars)
+    //     - entry1WordCount, entry2WordCount: number (optional, 0..50000)
+    //     - entry1LineCount, entry2LineCount: number (optional, 0..10000)
+    //     - cashfree_order_id, cf_order_id: string (optional, <= 100 chars)
+    //     - cashfree_order_ids: list (optional, <= 50 items, mirrored by Admin SDK)
+    //     - payment_status: string (optional, 'PENDING' | 'PAID' | 'FAILED')
+    //     - status: string (optional, 'REGISTERED_PENDING_PAYMENT' | 'REGISTERED_PAID' | 'SUBMITTED')
+    //     - createdAt, paidAt, submittedAt: timestamp (optional)
+    //     - submittedAtIso, updated_at: string (updated_at required, <= 64 chars)
+    //     - last_failed_order_id, last_payment_event: string (optional, <= 100 chars)
+    //     - last_payment_failure_reason: string (optional, <= 500 chars)
+    //
+    // Access Policy:
+    //   Next.js API routes (create-order, verify-order, submit-entry, webhook)
+    //   currently use the unauthenticated Firebase Web SDK for getDoc, getDocs
+    //   (email/rawPhone/payment_status queries), and setDoc(..., { merge: true }).
+    //   Deletes are strictly forbidden.
+    // ===============================================================
+    match /global_literature_summit_2026/{document} {
+      function optStr(data, field, maxLen) {
+        return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+      }
+
+      function optNum(data, field, minVal, maxVal) {
+        return !(field in data) || ((data[field] is int || data[field] is float) && data[field] >= minVal && data[field] <= maxVal);
+      }
+
+      function optTimestamp(data, field) {
+        return !(field in data) || data[field] is timestamp;
+      }
+
+      function isValidGlobalSummitDoc(data) {
+        return data.keys().hasAll(['updated_at']) &&
+          data.keys().hasOnly([
+            'registrationId', 'docId', 'fullName', 'email', 'whatsapp', 'rawPhone',
+            'countryCode', 'countryDial', 'category', 'ageDivision', 'amount',
+            'entriesAllowed', 'entriesSubmitted',
+            'entry1Title', 'entry1Content', 'entry1Language', 'entry1WordCount', 'entry1LineCount',
+            'entry2Title', 'entry2Content', 'entry2Language', 'entry2WordCount', 'entry2LineCount',
+            'cashfree_order_id', 'cashfree_order_ids', 'cf_order_id',
+            'payment_status', 'status', 'contestName',
+            'createdAt', 'paidAt', 'submittedAt', 'submittedAtIso', 'updated_at',
+            'last_failed_order_id', 'last_payment_event', 'last_payment_failure_reason'
+          ]) &&
+          optStr(data, 'registrationId', 100) &&
+          optStr(data, 'docId', 100) &&
+          optStr(data, 'fullName', 200) &&
+          optStr(data, 'email', 254) &&
+          optStr(data, 'whatsapp', 40) &&
+          optStr(data, 'rawPhone', 30) &&
+          optStr(data, 'countryCode', 10) &&
+          optStr(data, 'countryDial', 15) &&
+          optStr(data, 'category', 100) &&
+          optStr(data, 'ageDivision', 100) &&
+          optStr(data, 'contestName', 150) &&
+          optNum(data, 'amount', 0, 100000) &&
+          optNum(data, 'entriesAllowed', 1, 10) &&
+          optNum(data, 'entriesSubmitted', 0, 10) &&
+          optStr(data, 'entry1Title', 300) &&
+          optStr(data, 'entry1Content', 100000) &&
+          optStr(data, 'entry1Language', 60) &&
+          optNum(data, 'entry1WordCount', 0, 50000) &&
+          optNum(data, 'entry1LineCount', 0, 10000) &&
+          optStr(data, 'entry2Title', 300) &&
+          optStr(data, 'entry2Content', 100000) &&
+          optStr(data, 'entry2Language', 60) &&
+          optNum(data, 'entry2WordCount', 0, 50000) &&
+          optNum(data, 'entry2LineCount', 0, 10000) &&
+          optStr(data, 'cashfree_order_id', 100) &&
+          (!('cashfree_order_ids' in data) || (data.cashfree_order_ids is list && data.cashfree_order_ids.size() <= 50)) &&
+          optStr(data, 'cf_order_id', 100) &&
+          (!('payment_status' in data) || data.payment_status in ['PENDING', 'PAID', 'FAILED']) &&
+          (!('status' in data) || data.status in ['REGISTERED_PENDING_PAYMENT', 'REGISTERED_PAID', 'SUBMITTED']) &&
+          optTimestamp(data, 'createdAt') &&
+          optTimestamp(data, 'paidAt') &&
+          optTimestamp(data, 'submittedAt') &&
+          optStr(data, 'submittedAtIso', 64) &&
+          optStr(data, 'updated_at', 64) &&
+          optStr(data, 'last_failed_order_id', 100) &&
+          optStr(data, 'last_payment_event', 100) &&
+          optStr(data, 'last_payment_failure_reason', 500);
+      }
+
+      function summitIdentityImmutable() {
+        return (!('docId' in resource.data) || ('docId' in request.resource.data && request.resource.data.docId == resource.data.docId)) &&
+          (!('registrationId' in resource.data) || ('registrationId' in request.resource.data && request.resource.data.registrationId == resource.data.registrationId));
+      }
+
+      allow read: if true;
+      allow create: if isValidGlobalSummitDoc(request.resource.data);
+      allow update: if isValidGlobalSummitDoc(request.resource.data) && summitIdentityImmutable();
+      allow delete: if false;
+    }
+
     // IWL Season 2 Certificate 599 Shipping Addresses Collection
     match /iwl_certificate_addresses/{document} {
       allow read, create, update: if true;
